@@ -156,10 +156,10 @@ Latest test run result is recorded in the final handoff summary after running `p
 3. **Investigate the 12:00 midday peak and Summer weekend windows** alongside actual dock/boarding logs to check whether targeted queuing or schedule adjustments are warranted.
 4. **Review sustained low-activity windows (especially Winter/early morning)** against service commitments and maintenance windows before considering any schedule changes.
 
-## 12. Limitations & Redistribution Terms
+## 12. Limitations & Data License
 - Ticket activity is a **proxy**, not physical occupancy; do not infer safety risks or cost savings.
 - Route, vessel, capacity, staffing, and cost data are unavailable.
-- Check the dataset's original **license and redistribution terms** (e.g., City of Toronto Open Data Licence) before committing `Toronto_Island_Ferry_Tickets.csv` to a public GitHub repo or deploying it on Streamlit Community Cloud.
+- **License & Attribution:** *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).* Redistribution and adaptation are permitted with attribution. Derived KPIs, aggregations, and visualizations are independent adaptations and do not imply endorsement by the City of Toronto.
 
 ## 13. Deployment
 See [`deployment_and_videos.md`](deployment_and_videos.md) for step-by-step GitHub and Streamlit Community Cloud instructions.

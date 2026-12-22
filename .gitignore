@@ -11,8 +11,8 @@ __pycache__/
 .env.*
 .streamlit/secrets.toml
 
-# Raw dataset — check redistribution terms before removing these ignores
-data/*.csv
+# Avoid committing duplicate root CSV (canonical copy is data/Toronto_Island_Ferry_Tickets.csv,
+# licensed under the Open Government Licence - Toronto with attribution in README.md)
 Toronto Island Ferry Tickets.csv
 
 # OS / editor artifacts

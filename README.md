@@ -69,9 +69,11 @@ pytest -v
 streamlit run app.py
 ```
 
-## Data Source & Redistribution Notice
-- Input file: `data/Toronto_Island_Ferry_Tickets.csv` (261,538 rows, `2015-05-01 13:30` to `2025-12-21 22:30`, newest first in raw file).
-- **Redistribution check required:** Confirm the original source's license and redistribution terms (e.g., City of Toronto Open Data Licence) **before** removing `data/*.csv` from `.gitignore` or publishing the CSV publicly on GitHub or Streamlit Community Cloud.
+## Data Source & License Attribution
+- Input file: `data/Toronto_Island_Ferry_Tickets.csv` (`261,538` rows, `8.6 MB`, `2015-05-01 13:30` to `2025-12-21 22:30`, newest first in raw file).
+- **License:** **Open Government Licence – Toronto** (permits copying, modification, and redistribution with attribution, including for commercial/derivative uses).
+  - *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).*
+  - Derived metrics, proxy KPIs, aggregations, and anomaly flags in this repository are **adaptations** created for analytical demonstration and do not imply endorsement by the City of Toronto. Data is provided "as is".
 
 ## Key Limitations
 1. **No physical capacity data:** Cannot calculate real vessel load factor or safety limits.

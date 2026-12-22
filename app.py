@@ -363,7 +363,7 @@ def main() -> None:
             - **Activity ≠ Occupancy:** This dataset contains ticket sales and redemptions aggregated across Jack Layton Ferry Terminal — **no route** (Centre Island, Hanlan's Point, Ward's Island), **no vessel ID/capacity**, **no staffing**, and **no operating cost** fields.
             - **Do not claim** physical over-capacity, safety violations, crowding hazards, or financial savings from ticket counts alone.
             - **Absent intervals:** `111,651` of `373,189` 15-minute slots (`29.92%`) are absent from the raw CSV; zero observed rows have both Sales and Redemptions equal to 0.
-            - **Dataset redistribution:** Verify the original Toronto Open Data / license redistribution terms before making the CSV public on GitHub or Streamlit Community Cloud.
+            - **Data attribution:** *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).* Derived metrics and charts are independent adaptations and do not imply endorsement by the City of Toronto.
             """
         )
 
