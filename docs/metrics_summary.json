@@ -1,0 +1,339 @@
+{
+  "data_quality": {
+    "source_file": "D:\\anti_backup\\PROJECT2\\data\\Toronto_Island_Ferry_Tickets.csv",
+    "raw_row_count": 261538,
+    "loaded_row_count": 261538,
+    "fill_missing_zeros": false,
+    "null_counts": {
+      "_id": 0,
+      "Timestamp": 0,
+      "Redemption Count": 0,
+      "Sales Count": 0
+    },
+    "unparseable_timestamps": 0,
+    "duplicate_timestamps": 0,
+    "duplicate_rows": 0,
+    "negative_redemptions": 0,
+    "negative_sales": 0,
+    "zero_redemption_rows": 27830,
+    "zero_sales_rows": 20548,
+    "both_zero_rows_observed": 0,
+    "min_timestamp": "2015-05-01 13:30:00",
+    "max_timestamp": "2025-12-21 22:30:00",
+    "expected_15min_slots": 373189,
+    "observed_15min_slots": 261538,
+    "missing_15min_slots": 111651,
+    "missing_15min_pct": 29.92,
+    "gap_event_count": 25275,
+    "max_gap_hours": 72.0,
+    "iqr_upper_fence": 209.5,
+    "p995_threshold": 1112.0,
+    "observed_median": 24.0,
+    "observed_mad": 21.0,
+    "anomaly_iqr_count": 35057,
+    "anomaly_modz_count": 49920,
+    "anomaly_p995_count": 1307,
+    "suspected_batch_sync_count": 36,
+    "sum_total_activity": 25757344,
+    "sum_sales": 12972051,
+    "sum_redemptions": 12785293
+  },
+  "kpis_observed_only": {
+    "row_count": 261538,
+    "total_activity_sum": 25757344,
+    "sales_sum": 12972051,
+    "redemptions_sum": 12785293,
+    "mean_total_activity": 98.48,
+    "median_total_activity": 24.0,
+    "max_total_activity": 14445,
+    "mean_pressure_ratio": 1.293,
+    "proxy_benchmark": 961.63,
+    "capacity_utilization_proxy": 10.24,
+    "congestion_pressure_index": 13.66,
+    "idle_capacity_pct": 64.69,
+    "sustained_idle_pct": 48.48,
+    "peak_strain_hours": 925.5,
+    "peak_strain_intervals": 3702,
+    "high_load_pct": 2.32,
+    "operational_variability_cv": 2.033,
+    "iqr_activity": 81.0,
+    "anomaly_p995_count": 1307,
+    "batch_sync_count": 36
+  },
+  "kpis_zero_filled_sensitivity": {
+    "row_count": 373189,
+    "total_activity_sum": 25757344,
+    "sales_sum": 12972051,
+    "redemptions_sum": 12785293,
+    "mean_total_activity": 69.02,
+    "median_total_activity": 9.0,
+    "max_total_activity": 14445,
+    "mean_pressure_ratio": 0.906,
+    "proxy_benchmark": 961.63,
+    "capacity_utilization_proxy": 7.18,
+    "congestion_pressure_index": 9.58,
+    "idle_capacity_pct": 75.26,
+    "sustained_idle_pct": 71.43,
+    "peak_strain_hours": 925.5,
+    "peak_strain_intervals": 3702,
+    "high_load_pct": 1.63,
+    "operational_variability_cv": 2.514,
+    "iqr_activity": 48.0,
+    "anomaly_p995_count": 1307,
+    "batch_sync_count": 36
+  },
+  "by_season": {
+    "Winter": {
+      "slots": 53079,
+      "total_sum": 951659,
+      "mean_total": 17.93,
+      "median_total": 10.0,
+      "mean_load_index": 10.19,
+      "mean_rpr": 1.69
+    },
+    "Spring": {
+      "slots": 60940,
+      "total_sum": 3358672,
+      "mean_total": 55.11,
+      "median_total": 19.0,
+      "mean_load_index": 11.13,
+      "mean_rpr": 1.36
+    },
+    "Summer": {
+      "slots": 79220,
+      "total_sum": 16341976,
+      "mean_total": 206.29,
+      "median_total": 88.0,
+      "mean_load_index": 19.23,
+      "mean_rpr": 1.02
+    },
+    "Fall": {
+      "slots": 68299,
+      "total_sum": 5105037,
+      "mean_total": 74.75,
+      "median_total": 26.0,
+      "mean_load_index": 12.16,
+      "mean_rpr": 1.23
+    }
+  },
+  "by_period": {
+    "Off-Season (Sep\u2013May)": {
+      "slots": 182318,
+      "total_sum": 9415368,
+      "mean_total": 51.64,
+      "median_total": 17.0,
+      "mean_load_index": 11.24
+    },
+    "Summer (Jun\u2013Aug)": {
+      "slots": 79220,
+      "total_sum": 16341976,
+      "mean_total": 206.29,
+      "median_total": 88.0,
+      "mean_load_index": 19.23
+    }
+  },
+  "by_day_type": {
+    "Weekday": {
+      "slots": 186821,
+      "total_sum": 15002222,
+      "mean_total": 80.3,
+      "median_total": 23.0,
+      "mean_load_index": 12.73
+    },
+    "Weekend": {
+      "slots": 74717,
+      "total_sum": 10755122,
+      "mean_total": 143.94,
+      "median_total": 30.0,
+      "mean_load_index": 15.99
+    }
+  },
+  "peak_hour": {
+    "hour": 12,
+    "slots": 15059.0,
+    "mean_total": 194.76,
+    "mean_load": 20.3
+  },
+  "low_hour": {
+    "hour": 5,
+    "slots": 1644.0,
+    "mean_total": 4.72,
+    "mean_load": 0.83
+  },
+  "by_year": {
+    "2015": {
+      "slots": 14995,
+      "total_sum": 2168327,
+      "sales_sum": 1189620,
+      "redemptions_sum": 978707,
+      "mean_total": 144.6,
+      "median_total": 41.0,
+      "max_total": 3017
+    },
+    "2016": {
+      "slots": 23240,
+      "total_sum": 2944207,
+      "sales_sum": 1518428,
+      "redemptions_sum": 1425779,
+      "mean_total": 126.69,
+      "median_total": 26.0,
+      "max_total": 2605
+    },
+    "2017": {
+      "slots": 22101,
+      "total_sum": 1381207,
+      "sales_sum": 682346,
+      "redemptions_sum": 698861,
+      "mean_total": 62.5,
+      "median_total": 16.0,
+      "max_total": 3296
+    },
+    "2018": {
+      "slots": 24665,
+      "total_sum": 2957149,
+      "sales_sum": 1463589,
+      "redemptions_sum": 1493560,
+      "mean_total": 119.89,
+      "median_total": 27.0,
+      "max_total": 5001
+    },
+    "2019": {
+      "slots": 24670,
+      "total_sum": 2528230,
+      "sales_sum": 1249725,
+      "redemptions_sum": 1278505,
+      "mean_total": 102.48,
+      "median_total": 24.0,
+      "max_total": 5245
+    },
+    "2020": {
+      "slots": 22741,
+      "total_sum": 741152,
+      "sales_sum": 366606,
+      "redemptions_sum": 374546,
+      "mean_total": 32.59,
+      "median_total": 12.0,
+      "max_total": 1037
+    },
+    "2021": {
+      "slots": 25231,
+      "total_sum": 1555408,
+      "sales_sum": 782368,
+      "redemptions_sum": 773040,
+      "mean_total": 61.65,
+      "median_total": 20.0,
+      "max_total": 4653
+    },
+    "2022": {
+      "slots": 25733,
+      "total_sum": 2696437,
+      "sales_sum": 1346659,
+      "redemptions_sum": 1349778,
+      "mean_total": 104.79,
+      "median_total": 28.0,
+      "max_total": 6928
+    },
+    "2023": {
+      "slots": 26295,
+      "total_sum": 2994356,
+      "sales_sum": 1491473,
+      "redemptions_sum": 1502883,
+      "mean_total": 113.88,
+      "median_total": 32.0,
+      "max_total": 14445
+    },
+    "2024": {
+      "slots": 26261,
+      "total_sum": 2763921,
+      "sales_sum": 1373563,
+      "redemptions_sum": 1390358,
+      "mean_total": 105.25,
+      "median_total": 32.0,
+      "max_total": 10683
+    },
+    "2025": {
+      "slots": 25606,
+      "total_sum": 3026950,
+      "sales_sum": 1507674,
+      "redemptions_sum": 1519276,
+      "mean_total": 118.21,
+      "median_total": 32.0,
+      "max_total": 10474
+    }
+  },
+  "top_5_spikes": [
+    {
+      "timestamp": "2023-08-15 20:15:00",
+      "sales_count": 7229,
+      "redemption_count": 7216,
+      "total_activity": 14445,
+      "redemption_pressure_ratio": 0.998,
+      "is_suspected_batch_sync": true
+    },
+    {
+      "timestamp": "2023-10-10 14:00:00",
+      "sales_count": 5518,
+      "redemption_count": 5535,
+      "total_activity": 11053,
+      "redemption_pressure_ratio": 1.003,
+      "is_suspected_batch_sync": true
+    },
+    {
+      "timestamp": "2024-06-19 19:00:00",
+      "sales_count": 5342,
+      "redemption_count": 5341,
+      "total_activity": 10683,
+      "redemption_pressure_ratio": 1.0,
+      "is_suspected_batch_sync": true
+    },
+    {
+      "timestamp": "2025-09-01 17:30:00",
+      "sales_count": 5218,
+      "redemption_count": 5256,
+      "total_activity": 10474,
+      "redemption_pressure_ratio": 1.007,
+      "is_suspected_batch_sync": true
+    },
+    {
+      "timestamp": "2024-08-05 22:00:00",
+      "sales_count": 4995,
+      "redemption_count": 4973,
+      "total_activity": 9968,
+      "redemption_pressure_ratio": 0.995,
+      "is_suspected_batch_sync": true
+    }
+  ],
+  "top_5_gaps": [
+    {
+      "gap_start": "2015-05-01 16:00:00",
+      "gap_end": "2015-05-04 16:00:00",
+      "duration_hours": 72.0,
+      "missing_slots": 287
+    },
+    {
+      "gap_start": "2021-02-20 18:00:00",
+      "gap_end": "2021-02-23 16:00:00",
+      "duration_hours": 70.0,
+      "missing_slots": 279
+    },
+    {
+      "gap_start": "2025-01-25 23:30:00",
+      "gap_end": "2025-01-27 10:30:00",
+      "duration_hours": 35.0,
+      "missing_slots": 139
+    },
+    {
+      "gap_start": "2018-01-03 23:30:00",
+      "gap_end": "2018-01-05 06:45:00",
+      "duration_hours": 31.25,
+      "missing_slots": 124
+    },
+    {
+      "gap_start": "2018-01-02 07:30:00",
+      "gap_end": "2018-01-03 12:15:00",
+      "duration_hours": 28.75,
+      "missing_slots": 114
+    }
+  ],
+  "zero_filled_row_count": 373189
+}

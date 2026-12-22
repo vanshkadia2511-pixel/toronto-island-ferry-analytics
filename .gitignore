@@ -1,0 +1,21 @@
+# Python & environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local configs
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Raw dataset — check redistribution terms before removing these ignores
+data/*.csv
+Toronto Island Ferry Tickets.csv
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
