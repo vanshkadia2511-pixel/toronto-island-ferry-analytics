@@ -1,4 +1,4 @@
-"""Data loading, validation, missing-slot analysis, and anomaly flagging."""
+"""Data loading, validation, missingness decomposition, and anomaly flagging."""
 
 from __future__ import annotations
 
@@ -15,14 +15,17 @@ from src.config import (
     COL_IS_ANOMALY_MODZ,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
+    COL_IS_DAYTIME,
     COL_IS_MISSING_SLOT,
     COL_REDEMPTIONS,
     COL_SALES,
     COL_TIMESTAMP,
     COL_TOTAL,
     DATA_PATH,
+    DAYTIME_START_HOUR,
     EXPECTED_COLUMNS,
     FALLBACK_DATA_PATH,
+    PARTIAL_YEARS,
 )
 
 
@@ -40,15 +43,118 @@ def resolve_data_path(path: str | Path | None = None) -> Path:
     )
 
 
+def compute_missingness_breakdown(
+    observed_timestamps: pd.Series,
+    ts_min: pd.Timestamp | None = None,
+    ts_max: pd.Timestamp | None = None,
+) -> dict[str, Any]:
+    """Decompose missing 15-min slots into daytime (06:00-23:59) vs overnight (00:00-05:59)."""
+    ts = pd.to_datetime(observed_timestamps).dropna()
+    if ts.empty:
+        return {
+            "expected_total": 0,
+            "observed_total": 0,
+            "missing_total": 0,
+            "missing_total_pct": 0.0,
+            "daytime_expected": 0,
+            "daytime_observed": 0,
+            "daytime_missing": 0,
+            "daytime_missing_pct": 0.0,
+            "overnight_expected": 0,
+            "overnight_observed": 0,
+            "overnight_missing": 0,
+            "overnight_missing_pct": 0.0,
+            "overnight_share_of_missing_pct": 0.0,
+            "daytime_share_of_missing_pct": 0.0,
+        }
+
+    start = ts.min() if ts_min is None else ts_min
+    end = ts.max() if ts_max is None else ts_max
+    full_range = pd.date_range(start=start, end=end, freq="15min")
+
+    obs_unique = pd.DatetimeIndex(ts.unique())
+    missing_idx = full_range.difference(obs_unique)
+
+    day_exp = int((full_range.hour >= DAYTIME_START_HOUR).sum())
+    night_exp = int((full_range.hour < DAYTIME_START_HOUR).sum())
+    day_obs = int((obs_unique.hour >= DAYTIME_START_HOUR).sum())
+    night_obs = int((obs_unique.hour < DAYTIME_START_HOUR).sum())
+    day_miss = int((missing_idx.hour >= DAYTIME_START_HOUR).sum())
+    night_miss = int((missing_idx.hour < DAYTIME_START_HOUR).sum())
+
+    total_exp = len(full_range)
+    total_obs = len(obs_unique)
+    total_miss = len(missing_idx)
+
+    return {
+        "expected_total": total_exp,
+        "observed_total": total_obs,
+        "missing_total": total_miss,
+        "missing_total_pct": round(total_miss / total_exp * 100.0, 2) if total_exp else 0.0,
+        "daytime_expected": day_exp,
+        "daytime_observed": day_obs,
+        "daytime_missing": day_miss,
+        "daytime_missing_pct": round(day_miss / day_exp * 100.0, 2) if day_exp else 0.0,
+        "overnight_expected": night_exp,
+        "overnight_observed": night_obs,
+        "overnight_missing": night_miss,
+        "overnight_missing_pct": round(night_miss / night_exp * 100.0, 2) if night_exp else 0.0,
+        "overnight_share_of_missing_pct": (
+            round(night_miss / total_miss * 100.0, 2) if total_miss else 0.0
+        ),
+        "daytime_share_of_missing_pct": (
+            round(day_miss / total_miss * 100.0, 2) if total_miss else 0.0
+        ),
+    }
+
+
+def compute_year_completeness(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute observed vs expected full-calendar 15-min slots for each year."""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "year",
+                "observed_slots",
+                "expected_slots",
+                "coverage_pct",
+                "daytime_coverage_pct",
+                "is_partial_year",
+                "note",
+            ]
+        )
+
+    obs = df.loc[~df[COL_IS_MISSING_SLOT], [COL_TIMESTAMP]].copy()
+    obs["year"] = obs[COL_TIMESTAMP].dt.year
+    rows = []
+    for year, group in obs.groupby("year"):
+        y = int(year)
+        full_yr = pd.date_range(f"{y}-01-01 00:00:00", f"{y}-12-31 23:45:00", freq="15min")
+        exp_total = len(full_yr)
+        obs_total = int(group[COL_TIMESTAMP].nunique())
+        exp_day = int((full_yr.hour >= DAYTIME_START_HOUR).sum())
+        obs_day = int((group[COL_TIMESTAMP].dt.hour >= DAYTIME_START_HOUR).sum())
+        is_partial = y in PARTIAL_YEARS
+        rows.append(
+            {
+                "year": y,
+                "observed_slots": obs_total,
+                "expected_slots": exp_total,
+                "coverage_pct": round(obs_total / exp_total * 100.0, 2),
+                "daytime_coverage_pct": round(obs_day / exp_day * 100.0, 2),
+                "is_partial_year": is_partial,
+                "note": PARTIAL_YEARS.get(y, "Full calendar year"),
+            }
+        )
+    return pd.DataFrame(rows).sort_values("year").reset_index(drop=True)
+
+
 def load_and_validate_data(
     path: str | Path | None = None,
     fill_missing_zeros: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Load, sort chronologically, validate schema, and flag anomalies without deleting rows.
 
-    Returns:
-        df: Chronologically sorted DataFrame with standardized columns and anomaly flags.
-        quality_report: Dictionary with raw & missing-slot data-quality metrics.
+    Uses compact numeric dtypes (int32/float32) to stay lightweight on 8 GB RAM machines.
     """
     csv_path = resolve_data_path(path)
     raw = pd.read_csv(csv_path)
@@ -65,12 +171,15 @@ def load_and_validate_data(
     dup_ts = int(parsed_ts.dropna().duplicated().sum())
     dup_rows = int(raw.duplicated().sum())
 
+    red_num = pd.to_numeric(raw["Redemption Count"], errors="coerce")
+    sales_num = pd.to_numeric(raw["Sales Count"], errors="coerce")
+
     df = pd.DataFrame(
         {
-            "source_id": raw["_id"].to_numpy(),
+            "source_id": pd.to_numeric(raw["_id"], errors="coerce").astype("Int32"),
             COL_TIMESTAMP: parsed_ts,
-            COL_REDEMPTIONS: pd.to_numeric(raw["Redemption Count"], errors="coerce"),
-            COL_SALES: pd.to_numeric(raw["Sales Count"], errors="coerce"),
+            COL_REDEMPTIONS: red_num.astype("int32") if red_num.isna().sum() == 0 else red_num,
+            COL_SALES: sales_num.astype("int32") if sales_num.isna().sum() == 0 else sales_num,
         }
     )
 
@@ -81,34 +190,30 @@ def load_and_validate_data(
     df = df.sort_values(COL_TIMESTAMP, ascending=True).reset_index(drop=True)
     df[COL_IS_MISSING_SLOT] = False
 
-    # Missing 15-minute slot inventory (calculated against full timeline)
     ts_min = df[COL_TIMESTAMP].min()
     ts_max = df[COL_TIMESTAMP].max()
-    full_range = pd.date_range(start=ts_min, end=ts_max, freq="15min")
-    expected_slots = len(full_range)
-    observed_slots = int(df[COL_TIMESTAMP].nunique())
-    missing_slots = expected_slots - observed_slots
-    missing_pct = (missing_slots / expected_slots * 100.0) if expected_slots > 0 else 0.0
+    missingness = compute_missingness_breakdown(df[COL_TIMESTAMP], ts_min=ts_min, ts_max=ts_max)
 
-    # Gap distribution from consecutive timestamps
+    # Gap distribution from consecutive observed timestamps
     diffs = df[COL_TIMESTAMP].diff().dropna()
     gap_gt_15 = diffs[diffs > pd.Timedelta(minutes=15)]
     max_gap_hours = float(diffs.max().total_seconds() / 3600.0) if len(diffs) else 0.0
-    n_gap_events = int(len(gap_gt_15))
+    n_gap_events = len(gap_gt_15)
 
     both_zero_raw = int(((df[COL_REDEMPTIONS] == 0) & (df[COL_SALES] == 0)).sum())
     zero_redemptions = int((df[COL_REDEMPTIONS] == 0).sum())
     zero_sales = int((df[COL_SALES] == 0).sum())
 
-    if fill_missing_zeros and missing_slots > 0:
-        existing_ts = set(df[COL_TIMESTAMP])
-        missing_ts = full_range[~full_range.isin(existing_ts)]
+    if fill_missing_zeros and missingness["missing_total"] > 0:
+        full_range = pd.date_range(start=ts_min, end=ts_max, freq="15min")
+        obs_unique = pd.DatetimeIndex(df[COL_TIMESTAMP].unique())
+        missing_ts = full_range.difference(obs_unique)
         filler = pd.DataFrame(
             {
-                "source_id": np.nan,
+                "source_id": pd.Series(pd.NA, index=range(len(missing_ts)), dtype="Int32"),
                 COL_TIMESTAMP: missing_ts,
-                COL_REDEMPTIONS: 0.0,
-                COL_SALES: 0.0,
+                COL_REDEMPTIONS: np.zeros(len(missing_ts), dtype="int32"),
+                COL_SALES: np.zeros(len(missing_ts), dtype="int32"),
                 COL_IS_MISSING_SLOT: True,
             }
         )
@@ -118,8 +223,10 @@ def load_and_validate_data(
             .reset_index(drop=True)
         )
 
-    # Total activity computed here to attach non-destructive anomaly flags
-    df[COL_TOTAL] = df[COL_REDEMPTIONS] + df[COL_SALES]
+    df[COL_TOTAL] = (df[COL_REDEMPTIONS].astype("int64") + df[COL_SALES].astype("int64")).astype(
+        "int32"
+    )
+    df[COL_IS_DAYTIME] = df[COL_TIMESTAMP].dt.hour >= DAYTIME_START_HOUR
 
     # Flag anomalies on observed rows only (never delete records)
     obs_mask = ~df[COL_IS_MISSING_SLOT]
@@ -142,21 +249,22 @@ def load_and_validate_data(
         df[COL_IS_ANOMALY_MODZ] = False
     df[COL_IS_ANOMALY_P995] = obs_mask & (df[COL_TOTAL] > p995)
 
-    rel_diff = np.where(
-        df[COL_TOTAL] > 0,
-        np.abs(df[COL_SALES] - df[COL_REDEMPTIONS]) / df[COL_TOTAL],
-        1.0,
+    total_f = df[COL_TOTAL].to_numpy(dtype="float64")
+    diff_abs = np.abs(
+        df[COL_SALES].to_numpy(dtype="float64") - df[COL_REDEMPTIONS].to_numpy(dtype="float64")
     )
+    rel_diff = np.divide(diff_abs, total_f, out=np.ones_like(total_f), where=total_f > 0)
     df[COL_IS_BATCH_SYNC] = (
-        obs_mask
-        & (df[COL_TOTAL] >= BATCH_SYNC_MIN_TOTAL)
-        & (rel_diff <= BATCH_SYNC_MAX_REL_DIFF)
+        obs_mask & (df[COL_TOTAL] >= BATCH_SYNC_MIN_TOTAL) & (rel_diff <= BATCH_SYNC_MAX_REL_DIFF)
     )
+
+    bs_in_p995 = int((df[COL_IS_BATCH_SYNC] & df[COL_IS_ANOMALY_P995]).sum())
+    bs_total_tickets = int(df.loc[df[COL_IS_BATCH_SYNC], COL_TOTAL].sum())
 
     quality_report: dict[str, Any] = {
         "source_file": str(csv_path),
         "raw_row_count": raw_row_count,
-        "loaded_row_count": int(len(df)),
+        "loaded_row_count": len(df),
         "fill_missing_zeros": fill_missing_zeros,
         "null_counts": null_counts,
         "unparseable_timestamps": unparseable_ts,
@@ -169,12 +277,15 @@ def load_and_validate_data(
         "both_zero_rows_observed": both_zero_raw,
         "min_timestamp": str(ts_min),
         "max_timestamp": str(ts_max),
-        "expected_15min_slots": expected_slots,
-        "observed_15min_slots": observed_slots,
-        "missing_15min_slots": missing_slots,
-        "missing_15min_pct": round(missing_pct, 2),
+        "expected_15min_slots": missingness["expected_total"],
+        "observed_15min_slots": missingness["observed_total"],
+        "missing_15min_slots": missingness["missing_total"],
+        "missing_15min_pct": missingness["missing_total_pct"],
+        "missingness_breakdown": missingness,
         "gap_event_count": n_gap_events,
         "max_gap_hours": round(max_gap_hours, 2),
+        "iqr_q1": round(q1, 2),
+        "iqr_q3": round(q3, 2),
         "iqr_upper_fence": round(iqr_upper, 2),
         "p995_threshold": round(p995, 2),
         "observed_median": round(median, 2),
@@ -183,9 +294,12 @@ def load_and_validate_data(
         "anomaly_modz_count": int(df[COL_IS_ANOMALY_MODZ].sum()),
         "anomaly_p995_count": int(df[COL_IS_ANOMALY_P995].sum()),
         "suspected_batch_sync_count": int(df[COL_IS_BATCH_SYNC].sum()),
+        "batch_sync_in_p995_count": bs_in_p995,
+        "batch_sync_ticket_sum": bs_total_tickets,
         "sum_total_activity": int(df[COL_TOTAL].sum()),
         "sum_sales": int(df[COL_SALES].sum()),
         "sum_redemptions": int(df[COL_REDEMPTIONS].sum()),
+        "sum_net_balance": int(df[COL_SALES].sum()) - int(df[COL_REDEMPTIONS].sum()),
     }
 
     return df, quality_report

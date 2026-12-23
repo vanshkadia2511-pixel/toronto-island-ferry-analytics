@@ -24,8 +24,26 @@
     "observed_15min_slots": 261538,
     "missing_15min_slots": 111651,
     "missing_15min_pct": 29.92,
+    "missingness_breakdown": {
+      "expected_total": 373189,
+      "observed_total": 261538,
+      "missing_total": 111651,
+      "missing_total_pct": 29.92,
+      "daytime_expected": 279901,
+      "daytime_observed": 245946,
+      "daytime_missing": 33955,
+      "daytime_missing_pct": 12.13,
+      "overnight_expected": 93288,
+      "overnight_observed": 15592,
+      "overnight_missing": 77696,
+      "overnight_missing_pct": 83.29,
+      "overnight_share_of_missing_pct": 69.59,
+      "daytime_share_of_missing_pct": 30.41
+    },
     "gap_event_count": 25275,
     "max_gap_hours": 72.0,
+    "iqr_q1": 7.0,
+    "iqr_q3": 88.0,
     "iqr_upper_fence": 209.5,
     "p995_threshold": 1112.0,
     "observed_median": 24.0,
@@ -34,102 +52,308 @@
     "anomaly_modz_count": 49920,
     "anomaly_p995_count": 1307,
     "suspected_batch_sync_count": 36,
+    "batch_sync_in_p995_count": 36,
+    "batch_sync_ticket_sum": 191730,
     "sum_total_activity": 25757344,
     "sum_sales": 12972051,
-    "sum_redemptions": 12785293
+    "sum_redemptions": 12785293,
+    "sum_net_balance": 186758
+  },
+  "year_completeness": [
+    {
+      "year": 2015,
+      "observed_slots": 14995,
+      "expected_slots": 35040,
+      "coverage_pct": 42.79,
+      "daytime_coverage_pct": 55.41,
+      "is_partial_year": true,
+      "note": "Partial year (starts May 1, 2015)"
+    },
+    {
+      "year": 2016,
+      "observed_slots": 23240,
+      "expected_slots": 35136,
+      "coverage_pct": 66.14,
+      "daytime_coverage_pct": 83.83,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2017,
+      "observed_slots": 22101,
+      "expected_slots": 35040,
+      "coverage_pct": 63.07,
+      "daytime_coverage_pct": 81.82,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2018,
+      "observed_slots": 24665,
+      "expected_slots": 35040,
+      "coverage_pct": 70.39,
+      "daytime_coverage_pct": 89.43,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2019,
+      "observed_slots": 24670,
+      "expected_slots": 35040,
+      "coverage_pct": 70.41,
+      "daytime_coverage_pct": 90.0,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2020,
+      "observed_slots": 22741,
+      "expected_slots": 35136,
+      "coverage_pct": 64.72,
+      "daytime_coverage_pct": 81.13,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2021,
+      "observed_slots": 25231,
+      "expected_slots": 35040,
+      "coverage_pct": 72.01,
+      "daytime_coverage_pct": 87.41,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2022,
+      "observed_slots": 25733,
+      "expected_slots": 35040,
+      "coverage_pct": 73.44,
+      "daytime_coverage_pct": 90.51,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2023,
+      "observed_slots": 26295,
+      "expected_slots": 35040,
+      "coverage_pct": 75.04,
+      "daytime_coverage_pct": 93.1,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2024,
+      "observed_slots": 26261,
+      "expected_slots": 35136,
+      "coverage_pct": 74.74,
+      "daytime_coverage_pct": 92.68,
+      "is_partial_year": false,
+      "note": "Full calendar year"
+    },
+    {
+      "year": 2025,
+      "observed_slots": 25606,
+      "expected_slots": 35040,
+      "coverage_pct": 73.08,
+      "daytime_coverage_pct": 89.83,
+      "is_partial_year": true,
+      "note": "Partial year (ends Dec 21, 2025)"
+    }
+  ],
+  "distribution": {
+    "min": 1,
+    "p05": 2.0,
+    "p25": 7.0,
+    "p50": 24.0,
+    "p75": 88.0,
+    "p90": 288.0,
+    "p95": 494.0,
+    "p99": 961.63,
+    "p995": 1112.0,
+    "max": 14445,
+    "mean": 98.48,
+    "std": 200.19,
+    "skewness": 8.4
   },
   "kpis_observed_only": {
     "row_count": 261538,
     "total_activity_sum": 25757344,
     "sales_sum": 12972051,
     "redemptions_sum": 12785293,
+    "net_ticket_balance_sum": 186758,
+    "redemption_share_pct": 49.64,
     "mean_total_activity": 98.48,
     "median_total_activity": 24.0,
+    "p90_total_activity": 288.0,
     "max_total_activity": 14445,
-    "mean_pressure_ratio": 1.293,
     "proxy_benchmark": 961.63,
-    "capacity_utilization_proxy": 10.24,
-    "congestion_pressure_index": 13.66,
-    "idle_capacity_pct": 64.69,
-    "sustained_idle_pct": 48.48,
+    "activity_intensity_index": 9.98,
+    "activity_intensity_median": 2.5,
+    "activity_intensity_p90": 29.95,
+    "pct_above_benchmark": 1.0,
+    "low_activity_pct": 64.69,
+    "sustained_low_activity_pct": 48.48,
+    "daytime_low_activity_pct": 62.54,
+    "overnight_low_activity_pct": 98.67,
     "peak_strain_hours": 925.5,
     "peak_strain_intervals": 3702,
+    "peak_strain_excl_sync_hours": 916.5,
+    "peak_strain_runs_ge_30m": 389,
     "high_load_pct": 2.32,
     "operational_variability_cv": 2.033,
+    "operational_variability_cv_excl_spikes": 1.913,
+    "std_activity": 200.19,
     "iqr_activity": 81.0,
+    "qcd_activity": 0.853,
+    "pearson_sales_redemptions": 0.9182,
+    "spearman_sales_redemptions": 0.7944,
+    "anomaly_iqr_count": 35057,
+    "anomaly_modz_count": 49920,
     "anomaly_p995_count": 1307,
-    "batch_sync_count": 36
+    "batch_sync_count": 36,
+    "batch_sync_in_p995_count": 36
   },
   "kpis_zero_filled_sensitivity": {
     "row_count": 373189,
     "total_activity_sum": 25757344,
     "sales_sum": 12972051,
     "redemptions_sum": 12785293,
+    "net_ticket_balance_sum": 186758,
+    "redemption_share_pct": 49.64,
     "mean_total_activity": 69.02,
     "median_total_activity": 9.0,
+    "p90_total_activity": 194.0,
     "max_total_activity": 14445,
-    "mean_pressure_ratio": 0.906,
     "proxy_benchmark": 961.63,
-    "capacity_utilization_proxy": 7.18,
-    "congestion_pressure_index": 9.58,
-    "idle_capacity_pct": 75.26,
-    "sustained_idle_pct": 71.43,
+    "activity_intensity_index": 6.99,
+    "activity_intensity_median": 0.94,
+    "activity_intensity_p90": 20.17,
+    "pct_above_benchmark": 0.7,
+    "low_activity_pct": 75.26,
+    "sustained_low_activity_pct": 71.43,
+    "daytime_low_activity_pct": 67.09,
+    "overnight_low_activity_pct": 99.78,
     "peak_strain_hours": 925.5,
     "peak_strain_intervals": 3702,
+    "peak_strain_excl_sync_hours": 916.5,
+    "peak_strain_runs_ge_30m": 389,
     "high_load_pct": 1.63,
     "operational_variability_cv": 2.514,
+    "operational_variability_cv_excl_spikes": 2.377,
+    "std_activity": 173.55,
     "iqr_activity": 48.0,
+    "qcd_activity": 1.0,
+    "pearson_sales_redemptions": 0.9234,
+    "spearman_sales_redemptions": 0.864,
+    "anomaly_iqr_count": 35057,
+    "anomaly_modz_count": 49920,
     "anomaly_p995_count": 1307,
-    "batch_sync_count": 36
+    "batch_sync_count": 36,
+    "batch_sync_in_p995_count": 36
+  },
+  "spike_sensitivity": {
+    "with_all_observed": {
+      "count": 261538,
+      "mean": 98.48,
+      "std": 200.19,
+      "cv": 2.033,
+      "p99": 961.63,
+      "max": 14445
+    },
+    "excluding_batch_sync": {
+      "count": 261502,
+      "mean": 97.76,
+      "std": 187.06,
+      "cv": 1.913,
+      "p99": 957.99,
+      "max": 3017
+    },
+    "removed_spike_count": 36,
+    "cv_delta": 0.12,
+    "std_delta": 13.13
+  },
+  "zero_sales_audit": {
+    "zero_sales_rows": 20548,
+    "zero_sales_pct": 7.86,
+    "mean_total_when_sales_zero": 4.37,
+    "mean_activity_index_when_sales_zero": 0.45,
+    "mean_activity_index_all": 9.98
+  },
+  "rolling_trends_summary": {
+    "daily_count": 3882,
+    "max_7d_rolling_mean": 31600.0,
+    "max_7d_rolling_date": "2016-08-07",
+    "max_30d_rolling_mean": 26589.9,
+    "max_30d_rolling_date": "2016-08-07"
   },
   "by_season": {
     "Winter": {
       "slots": 53079,
+      "sales_sum": 438480,
+      "redemptions_sum": 513179,
       "total_sum": 951659,
+      "net_balance": -74699,
       "mean_total": 17.93,
       "median_total": 10.0,
-      "mean_load_index": 10.19,
-      "mean_rpr": 1.69
+      "mean_activity_index": 1.850000023841858,
+      "sales_zero_pct": 17.73,
+      "redemption_share_pct": 53.92
     },
     "Spring": {
       "slots": 60940,
+      "sales_sum": 1693899,
+      "redemptions_sum": 1664773,
       "total_sum": 3358672,
+      "net_balance": 29126,
       "mean_total": 55.11,
       "median_total": 19.0,
-      "mean_load_index": 11.13,
-      "mean_rpr": 1.36
+      "mean_activity_index": 5.679999828338623,
+      "sales_zero_pct": 9.42,
+      "redemption_share_pct": 49.57
     },
     "Summer": {
       "slots": 79220,
+      "sales_sum": 8341015,
+      "redemptions_sum": 8000961,
       "total_sum": 16341976,
+      "net_balance": 340054,
       "mean_total": 206.29,
       "median_total": 88.0,
-      "mean_load_index": 19.23,
-      "mean_rpr": 1.02
+      "mean_activity_index": 20.760000228881836,
+      "sales_zero_pct": 1.38,
+      "redemption_share_pct": 48.96
     },
     "Fall": {
       "slots": 68299,
+      "sales_sum": 2498657,
+      "redemptions_sum": 2606380,
       "total_sum": 5105037,
+      "net_balance": -107723,
       "mean_total": 74.75,
       "median_total": 26.0,
-      "mean_load_index": 12.16,
-      "mean_rpr": 1.23
+      "mean_activity_index": 7.630000114440918,
+      "sales_zero_pct": 6.3,
+      "redemption_share_pct": 51.06
     }
   },
   "by_period": {
     "Off-Season (Sep\u2013May)": {
       "slots": 182318,
+      "sales_sum": 4631036,
+      "redemptions_sum": 4784332,
       "total_sum": 9415368,
       "mean_total": 51.64,
       "median_total": 17.0,
-      "mean_load_index": 11.24
+      "mean_activity_index": 5.289999961853027
     },
     "Summer (Jun\u2013Aug)": {
       "slots": 79220,
+      "sales_sum": 8341015,
+      "redemptions_sum": 8000961,
       "total_sum": 16341976,
       "mean_total": 206.29,
       "median_total": 88.0,
-      "mean_load_index": 19.23
+      "mean_activity_index": 20.760000228881836
     }
   },
   "by_day_type": {
@@ -138,136 +362,329 @@
       "total_sum": 15002222,
       "mean_total": 80.3,
       "median_total": 23.0,
-      "mean_load_index": 12.73
+      "mean_activity_index": 8.220000267028809
     },
     "Weekend": {
       "slots": 74717,
       "total_sum": 10755122,
       "mean_total": 143.94,
       "median_total": 30.0,
-      "mean_load_index": 15.99
+      "mean_activity_index": 14.390000343322754
     }
   },
-  "peak_hour": {
-    "hour": 12,
-    "slots": 15059.0,
-    "mean_total": 194.76,
-    "mean_load": 20.3
-  },
-  "low_hour": {
-    "hour": 5,
-    "slots": 1644.0,
-    "mean_total": 4.72,
-    "mean_load": 0.83
+  "hourly_peaks": {
+    "peak_mean_hour": {
+      "hour": 12.0,
+      "intervals": 15059.0,
+      "mean": 194.76,
+      "median": 57.0,
+      "p90": 618.0,
+      "mean_index": 19.40999984741211
+    },
+    "peak_median_hour": {
+      "hour": 14.0,
+      "intervals": 14720.0,
+      "mean": 187.78,
+      "median": 65.0,
+      "p90": 549.0,
+      "mean_index": 18.84000015258789
+    },
+    "lowest_mean_hour": {
+      "hour": 5.0,
+      "intervals": 1644.0,
+      "mean": 4.72,
+      "median": 2.0,
+      "p90": 7.0,
+      "mean_index": 0.49000000953674316
+    }
   },
   "by_year": {
     "2015": {
-      "slots": 14995,
-      "total_sum": 2168327,
+      "observed_slots": 14995,
+      "expected_slots": 35040,
+      "coverage_pct": 42.79,
       "sales_sum": 1189620,
       "redemptions_sum": 978707,
+      "total_sum": 2168327,
+      "net_balance": 210913,
       "mean_total": 144.6,
       "median_total": 41.0,
-      "max_total": 3017
+      "p90_total": 432.0,
+      "max_total": 3017,
+      "is_partial_year": true,
+      "note": "Partial year (starts May 1, 2015)",
+      "yoy_change_pct": null
     },
     "2016": {
-      "slots": 23240,
-      "total_sum": 2944207,
+      "observed_slots": 23240,
+      "expected_slots": 35136,
+      "coverage_pct": 66.14,
       "sales_sum": 1518428,
       "redemptions_sum": 1425779,
+      "total_sum": 2944207,
+      "net_balance": 92649,
       "mean_total": 126.69,
       "median_total": 26.0,
-      "max_total": 2605
+      "p90_total": 402.0,
+      "max_total": 2605,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": 35.78
     },
     "2017": {
-      "slots": 22101,
-      "total_sum": 1381207,
+      "observed_slots": 22101,
+      "expected_slots": 35040,
+      "coverage_pct": 63.07,
       "sales_sum": 682346,
       "redemptions_sum": 698861,
+      "total_sum": 1381207,
+      "net_balance": -16515,
       "mean_total": 62.5,
       "median_total": 16.0,
-      "max_total": 3296
+      "p90_total": 155.0,
+      "max_total": 3296,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": -53.09
     },
     "2018": {
-      "slots": 24665,
-      "total_sum": 2957149,
+      "observed_slots": 24665,
+      "expected_slots": 35040,
+      "coverage_pct": 70.39,
       "sales_sum": 1463589,
       "redemptions_sum": 1493560,
+      "total_sum": 2957149,
+      "net_balance": -29971,
       "mean_total": 119.89,
       "median_total": 27.0,
-      "max_total": 5001
+      "p90_total": 379.0,
+      "max_total": 5001,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": 114.1
     },
     "2019": {
-      "slots": 24670,
-      "total_sum": 2528230,
+      "observed_slots": 24670,
+      "expected_slots": 35040,
+      "coverage_pct": 70.41,
       "sales_sum": 1249725,
       "redemptions_sum": 1278505,
+      "total_sum": 2528230,
+      "net_balance": -28780,
       "mean_total": 102.48,
       "median_total": 24.0,
-      "max_total": 5245
+      "p90_total": 314.1,
+      "max_total": 5245,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": -14.5
     },
     "2020": {
-      "slots": 22741,
-      "total_sum": 741152,
+      "observed_slots": 22741,
+      "expected_slots": 35136,
+      "coverage_pct": 64.72,
       "sales_sum": 366606,
       "redemptions_sum": 374546,
+      "total_sum": 741152,
+      "net_balance": -7940,
       "mean_total": 32.59,
       "median_total": 12.0,
-      "max_total": 1037
+      "p90_total": 88.0,
+      "max_total": 1037,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": -70.68
     },
     "2021": {
-      "slots": 25231,
-      "total_sum": 1555408,
+      "observed_slots": 25231,
+      "expected_slots": 35040,
+      "coverage_pct": 72.01,
       "sales_sum": 782368,
       "redemptions_sum": 773040,
+      "total_sum": 1555408,
+      "net_balance": 9328,
       "mean_total": 61.65,
       "median_total": 20.0,
-      "max_total": 4653
+      "p90_total": 161.0,
+      "max_total": 4653,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": 109.86
     },
     "2022": {
-      "slots": 25733,
-      "total_sum": 2696437,
+      "observed_slots": 25733,
+      "expected_slots": 35040,
+      "coverage_pct": 73.44,
       "sales_sum": 1346659,
       "redemptions_sum": 1349778,
+      "total_sum": 2696437,
+      "net_balance": -3119,
       "mean_total": 104.79,
       "median_total": 28.0,
-      "max_total": 6928
+      "p90_total": 312.0,
+      "max_total": 6928,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": 73.36
     },
     "2023": {
-      "slots": 26295,
-      "total_sum": 2994356,
+      "observed_slots": 26295,
+      "expected_slots": 35040,
+      "coverage_pct": 75.04,
       "sales_sum": 1491473,
       "redemptions_sum": 1502883,
+      "total_sum": 2994356,
+      "net_balance": -11410,
       "mean_total": 113.88,
       "median_total": 32.0,
-      "max_total": 14445
+      "p90_total": 340.0,
+      "max_total": 14445,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": 11.05
     },
     "2024": {
-      "slots": 26261,
-      "total_sum": 2763921,
+      "observed_slots": 26261,
+      "expected_slots": 35136,
+      "coverage_pct": 74.74,
       "sales_sum": 1373563,
       "redemptions_sum": 1390358,
+      "total_sum": 2763921,
+      "net_balance": -16795,
       "mean_total": 105.25,
       "median_total": 32.0,
-      "max_total": 10683
+      "p90_total": 308.0,
+      "max_total": 10683,
+      "is_partial_year": false,
+      "note": "Full year",
+      "yoy_change_pct": -7.7
     },
     "2025": {
-      "slots": 25606,
-      "total_sum": 3026950,
+      "observed_slots": 25606,
+      "expected_slots": 35040,
+      "coverage_pct": 73.08,
       "sales_sum": 1507674,
       "redemptions_sum": 1519276,
+      "total_sum": 3026950,
+      "net_balance": -11602,
       "mean_total": 118.21,
       "median_total": 32.0,
-      "max_total": 10474
+      "p90_total": 365.0,
+      "max_total": 10474,
+      "is_partial_year": true,
+      "note": "Partial year (ends Dec 21, 2025)",
+      "yoy_change_pct": 9.52
     }
   },
+  "top_10_days": [
+    {
+      "date": "2016-08-01",
+      "day_of_week": "Monday",
+      "sales_count": 25585,
+      "redemption_count": 23928,
+      "total_activity": 49513,
+      "net_ticket_balance": 1657,
+      "intervals": 88,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2018-07-01",
+      "day_of_week": "Sunday",
+      "sales_count": 23729,
+      "redemption_count": 25748,
+      "total_activity": 49477,
+      "net_ticket_balance": -2019,
+      "intervals": 92,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2015-07-18",
+      "day_of_week": "Saturday",
+      "sales_count": 23354,
+      "redemption_count": 23889,
+      "total_activity": 47243,
+      "net_ticket_balance": -535,
+      "intervals": 66,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2025-07-12",
+      "day_of_week": "Saturday",
+      "sales_count": 22500,
+      "redemption_count": 24341,
+      "total_activity": 46841,
+      "net_ticket_balance": -1841,
+      "intervals": 90,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2018-08-05",
+      "day_of_week": "Sunday",
+      "sales_count": 22634,
+      "redemption_count": 23399,
+      "total_activity": 46033,
+      "net_ticket_balance": -765,
+      "intervals": 86,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2016-07-16",
+      "day_of_week": "Saturday",
+      "sales_count": 23181,
+      "redemption_count": 22690,
+      "total_activity": 45871,
+      "net_ticket_balance": 491,
+      "intervals": 88,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2016-06-18",
+      "day_of_week": "Saturday",
+      "sales_count": 21844,
+      "redemption_count": 23584,
+      "total_activity": 45428,
+      "net_ticket_balance": -1740,
+      "intervals": 90,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2018-08-11",
+      "day_of_week": "Saturday",
+      "sales_count": 21792,
+      "redemption_count": 23260,
+      "total_activity": 45052,
+      "net_ticket_balance": -1468,
+      "intervals": 85,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2016-07-17",
+      "day_of_week": "Sunday",
+      "sales_count": 20661,
+      "redemption_count": 22694,
+      "total_activity": 43355,
+      "net_ticket_balance": -2033,
+      "intervals": 83,
+      "has_batch_sync": false
+    },
+    {
+      "date": "2022-07-16",
+      "day_of_week": "Saturday",
+      "sales_count": 20498,
+      "redemption_count": 22798,
+      "total_activity": 43296,
+      "net_ticket_balance": -2300,
+      "intervals": 92,
+      "has_batch_sync": false
+    }
+  ],
   "top_5_spikes": [
     {
       "timestamp": "2023-08-15 20:15:00",
       "sales_count": 7229,
       "redemption_count": 7216,
       "total_activity": 14445,
-      "redemption_pressure_ratio": 0.998,
+      "net_ticket_balance": 13,
       "is_suspected_batch_sync": true
     },
     {
@@ -275,7 +692,7 @@
       "sales_count": 5518,
       "redemption_count": 5535,
       "total_activity": 11053,
-      "redemption_pressure_ratio": 1.003,
+      "net_ticket_balance": -17,
       "is_suspected_batch_sync": true
     },
     {
@@ -283,7 +700,7 @@
       "sales_count": 5342,
       "redemption_count": 5341,
       "total_activity": 10683,
-      "redemption_pressure_ratio": 1.0,
+      "net_ticket_balance": 1,
       "is_suspected_batch_sync": true
     },
     {
@@ -291,7 +708,7 @@
       "sales_count": 5218,
       "redemption_count": 5256,
       "total_activity": 10474,
-      "redemption_pressure_ratio": 1.007,
+      "net_ticket_balance": -38,
       "is_suspected_batch_sync": true
     },
     {
@@ -299,8 +716,45 @@
       "sales_count": 4995,
       "redemption_count": 4973,
       "total_activity": 9968,
-      "redemption_pressure_ratio": 0.995,
+      "net_ticket_balance": 22,
       "is_suspected_batch_sync": true
+    }
+  ],
+  "top_5_non_sync_intervals": [
+    {
+      "timestamp": "2015-05-19 16:30:00",
+      "sales_count": 3017,
+      "redemption_count": 0,
+      "total_activity": 3017,
+      "net_ticket_balance": 3017
+    },
+    {
+      "timestamp": "2016-09-08 12:45:00",
+      "sales_count": 2569,
+      "redemption_count": 36,
+      "total_activity": 2605,
+      "net_ticket_balance": 2533
+    },
+    {
+      "timestamp": "2015-05-12 14:00:00",
+      "sales_count": 2512,
+      "redemption_count": 2,
+      "total_activity": 2514,
+      "net_ticket_balance": 2510
+    },
+    {
+      "timestamp": "2016-06-30 17:00:00",
+      "sales_count": 2136,
+      "redemption_count": 131,
+      "total_activity": 2267,
+      "net_ticket_balance": 2005
+    },
+    {
+      "timestamp": "2016-08-01 11:15:00",
+      "sales_count": 1631,
+      "redemption_count": 616,
+      "total_activity": 2247,
+      "net_ticket_balance": 1015
     }
   ],
   "top_5_gaps": [

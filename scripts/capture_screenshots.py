@@ -18,11 +18,11 @@ DEBUG_PORT = 9222
 OUT_DIR = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 
 TAB_SPECS = [
-    ("Overview & Timeline", "01_overview_timeline.png", 1550),
-    ("Congestion & Idle Heatmaps", "02_heatmaps.png", 1300),
-    ("Patterns & Comparisons", "03_patterns_comparisons.png", 1250),
-    ("Anomalies & Data Quality", "04_anomalies_data_quality.png", 1700),
-    ("Methodology & Limits", "05_methodology_limits.png", 1250),
+    ("Overview & Timeline", "01_overview_timeline.png", 1600),
+    ("Activity & Low-Activity Heatmaps", "02_heatmaps.png", 1300),
+    ("Patterns & Distributions", "03_patterns_comparisons.png", 2650),
+    ("Anomalies & Data Quality", "04_anomalies_data_quality.png", 2200),
+    ("Methodology & Limits", "05_methodology_limits.png", 1500),
 ]
 
 

@@ -1,56 +1,56 @@
-# Ferry Capacity Utilization & Operational Efficiency Analytics System
+# Ferry Activity & Operational Efficiency Analytics System
 
-An interactive Python + Streamlit analytics dashboard examining ticket-activity patterns, proxy capacity pressure, sustained low-activity periods, and data anomalies at **Jack Layton Ferry Terminal, Toronto** (Centre Island, Hanlan's Point, Ward's Island).
+An interactive Python + Streamlit analytics dashboard examining ticket-transaction patterns, proxy activity intensity, sustained low-activity periods, and data anomalies at **Jack Layton Ferry Terminal, Toronto** (Centre Island, Hanlan's Point, Ward's Island).
 
-> **Important Proxy Notice:** This dataset contains only 15-minute aggregate ticket sales and redemptions. It has **no route, vessel ID, vessel capacity, staffing, or cost fields**. Every utilization metric is an **activity proxy**, not physical vessel occupancy. Do not interpret results as proof of over-capacity, safety risk, or financial savings.
+> **Important Proxy & Double-Counting Notice:** This dataset contains only 15-minute aggregate ticket sales and redemptions — **no route, vessel ID, vessel capacity, staffing, weather, or cost fields**. Adding `Sales + Redemptions` produces **Combined Transactions**, counting *both* purchase and scan events — **not unique passengers**. Every utilization-like indicator is an **activity proxy**, not physical vessel occupancy.
 
-## Features
-- **Engineered features:**
-  - `Total Activity = Sales Count + Redemption Count`
-  - `Redemption Pressure Ratio (RPR) = Redemption Count / (Sales Count + 1)`
-  - `Operational Load Index (0–100)` = `0.70 × min(Total / Benchmark, 1) × 100 + 0.30 × min(RPR / 5, 1) × 100`
-  - `Sustained Idle Indicator` (consecutive 15-min intervals below idle threshold, default 4 slots = 1 hour)
-- **Five documented KPIs** (formula, unit, and limits displayed in the app):
-  - Capacity Utilization (Proxy) %
-  - Congestion Pressure Index (0–100)
-  - Idle Capacity % (Low-Activity Share + Sustained Idle Share)
-  - Peak Strain Duration (cumulative hours above threshold)
-  - Operational Variability (Coefficient of Variation, std / mean)
-- **Interactive Streamlit Dashboard (`app.py`):**
-  - Sidebar filters: Date range, Season, Day type (Weekday/Weekend), Granularity (`15-minute` / `Hourly` / `Daily`), adjustable proxy benchmark & thresholds.
-  - Opt-in toggle for missing 15-minute slots (`fill_missing_zeros=False` by default).
-  - Five tabs: **Overview & Timeline**, **Congestion & Idle Heatmaps**, **Patterns & Comparisons**, **Anomalies & Data Quality**, and **Methodology & Limits**.
-  - Rule-based threshold alerts, plain-language insights, CSV download, and graceful empty/invalid filter handling.
-- **Non-destructive anomaly handling:** Retains and flags IQR outliers, Modified Z-score outliers, P99.5 spikes, and suspected batch-sync bursts (`Total ≥ 2,000` and `|Sales − Redemptions| / Total ≤ 5%`). Never silently deletes records.
+## Key Features (After Audit Remediation — Phases 1–3)
+- **Corrected proxy KPIs** (all formulas, units, and limits documented in-app and in [`docs/data_dictionary.md`](docs/data_dictionary.md)):
+  - **Activity Intensity Index (0–100, clipped)** = `mean(clip(Combined / P99 Benchmark, 0, 1) × 100)` — *replaced the legacy RPR-blended Load Index after audit showed `RPR` drove 87.3% of Winter's score from `Sales = 0` intervals*. Also reports median, P90, and % above benchmark.
+  - **Low-Activity Interval %** *(renamed from "Idle Capacity %")* — includes sustained (≥1 hr) and daytime (`06:00–23:59`) vs overnight (`00:00–05:59`) breakdowns.
+  - **Peak Strain Duration (Proxy)** — cumulative hours ≥90% of P99, hours excluding suspected batch-sync bursts, and contiguous runs ≥30 min.
+  - **Operational Variability (CV)** — reported with all observed intervals, excluding suspected batch-sync bursts, and alongside robust **QCD = (Q3−Q1)/(Q3+Q1)**.
+  - **Redemption Share (%)** *(bounded 0–100%)* and **Net Ticket Balance** (`Sales − Redemptions`) — kept strictly separate from activity intensity.
+- **Expanded EDA & diagnostics:**
+  - Daytime (`06:00–23:59`: **12.13%** missing) vs overnight (`00:00–05:59`: **83.29%** missing) gap analysis & year-level completeness.
+  - Rolling 7-day and 30-day trends, YoY % changes, Net Ticket Balance trend, log-scale distribution histogram, Sales-vs-Redemptions scatter (Pearson r = `0.9182`, Spearman ρ = `0.7944`).
+  - Mean vs median vs P90 hourly profiles, Top 10 daily peaks, and non-destructive spike sensitivity analysis.
+- **Performance & engineering:**
+  - Compact `int32`/`float32` dtypes and `@st.cache_data` caching for both loading and `engineer_features()`.
+  - Clear labeling separating **Full Raw Dataset** metrics from **Current Filter** metrics.
+  - GitHub Actions CI (`.github/workflows/ci.yml`) running `ruff` and `pytest`.
 
 ## Tech Stack
-- **Python 3.12+**, **Pandas**, **NumPy**, **Plotly**, **Streamlit** (no database required)
+- **Python 3.12**, **Pandas**, **NumPy**, **Plotly**, **Streamlit** (no database required)
 - Testing & linting: **pytest**, **ruff**
 
 ## Project Structure
 ```text
 PROJECT2/
-├── app.py                        # Streamlit dashboard entrypoint
-├── requirements.txt              # Runtime & dev dependencies
+├── .github/workflows/ci.yml      # Automated ruff + pytest CI
 ├── .streamlit/config.toml        # UI theme & server config
-├── .gitignore                    # Excludes secrets, caches, raw CSV
+├── app.py                        # Cached 5-tab Streamlit dashboard
+├── requirements.txt              # Tested version ranges
 ├── data/
-│   └── Toronto_Island_Ferry_Tickets.csv   # Local dataset (gitignored)
+│   └── Toronto_Island_Ferry_Tickets.csv
 ├── src/
 │   ├── config.py                 # Constants, thresholds, KPI metadata
-│   ├── data_loader.py            # Validation, gap analysis, anomaly flags
-│   ├── features.py               # Feature engineering, filters, aggregation
-│   ├── kpis.py                   # KPI calculations, alerts, insights
+│   ├── data_loader.py            # Validation, daytime/overnight missingness, anomaly flags
+│   ├── features.py               # Corrected features, filters, rolling/YoY/hourly helpers
+│   ├── kpis.py                   # KPI calculations, spike sensitivity, alerts, insights
 │   └── charts.py                 # Plotly visualization builders
 ├── scripts/
-│   └── generate_metrics.py       # Produces verified docs/metrics_summary.json
+│   ├── generate_metrics.py       # Produces verified docs/metrics_summary.json
+│   └── capture_screenshots.py    # Headless Chrome screenshot verifier
 ├── tests/
-│   └── test_ferry_analytics.py   # Unit tests for features, KPIs, filters
+│   └── test_ferry_analytics.py   # 9 unit & smoke tests
 └── docs/
-    ├── metrics_summary.json      # Code-generated summary figures
-    ├── project_report.md         # Full internship project report
+    ├── data_dictionary.md        # Raw + engineered schema & validation rules
+    ├── metrics_summary.json      # Code-generated verified metrics
+    ├── project_report.md         # Full internship project report & References
     ├── executive_summary.md      # 1–2 page stakeholder brief
-    └── deployment_and_videos.md  # GitHub/Cloud guide & video talking points
+    ├── deployment_and_videos.md  # Deploy guide & video talking points
+    └── screenshots/              # Verified live browser screenshots
 ```
 
 ## Setup & Run Locally
@@ -59,25 +59,21 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
-# Generate verified metrics JSON
 python scripts\generate_metrics.py
-
-# Run unit tests
+ruff check --select F,B src tests scripts app.py
 pytest -v
-
-# Launch dashboard
 streamlit run app.py
 ```
 
 ## Data Source & License Attribution
-- Input file: `data/Toronto_Island_Ferry_Tickets.csv` (`261,538` rows, `8.6 MB`, `2015-05-01 13:30` to `2025-12-21 22:30`, newest first in raw file).
-- **License:** **Open Government Licence – Toronto** (permits copying, modification, and redistribution with attribution, including for commercial/derivative uses).
+- Input file: `data/Toronto_Island_Ferry_Tickets.csv` (`261,538` rows, `2015-05-01 13:30` to `2025-12-21 22:30`, newest first in raw file).
+- **License:** **Open Government Licence – Toronto** (`https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/`).
   - *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).*
-  - Derived metrics, proxy KPIs, aggregations, and anomaly flags in this repository are **adaptations** created for analytical demonstration and do not imply endorsement by the City of Toronto. Data is provided "as is".
+  - Derived metrics, proxy KPIs, aggregations, and anomaly flags are independent adaptations and do not imply endorsement by the City of Toronto.
 
 ## Key Limitations
-1. **No physical capacity data:** Cannot calculate real vessel load factor or safety limits.
-2. **No route breakdown:** Aggregate counts combine Centre Island, Hanlan's Point, and Ward's Island.
-3. **Absent 15-minute slots:** 111,651 of 373,189 expected slots (29.92%) are missing from the raw feed (and zero observed rows have both Sales and Redemptions equal to 0).
-4. **Extreme balanced spikes:** 36 intervals are flagged as suspected batch-sync / upload bursts (e.g., 14,445 tickets in one 15-min slot on 2023-08-15 20:15).
-5. **Partial boundary years:** 2015 starts May 1; 2025 ends December 21.
+1. **No physical capacity, route, staffing, or cost data** — ticket transactions cannot prove over-capacity, safety risk, or financial savings.
+2. **Double-counting** — `Sales` (`12,972,051`) + `Redemptions` (`12,785,293`) = `25,757,344` transaction events, not unique passengers.
+3. **Missing slots** — `111,651` of `373,189` slots (`29.92%`) absent (`83.29%` overnight vs `12.13%` daytime); zero observed rows have both counts equal to 0.
+4. **Flagged spikes retained** — `36` suspected batch-sync bursts (max `14,445` on `2023-08-15 20:15`) remain flagged and retained; `CV` shifts from `2.033` to `1.913` when excluded.
+5. **Partial boundary years** — `2015` starts May 1 (`42.79%` calendar coverage); `2025` ends Dec 21 (`73.08%` calendar coverage).

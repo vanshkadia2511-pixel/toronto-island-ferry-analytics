@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
 from src.config import (
+    COL_ACTIVITY_INDEX,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
-    COL_IS_SUSTAINED_IDLE,
-    COL_LOAD_INDEX,
+    COL_IS_SUSTAINED_LOW,
     COL_REDEMPTIONS,
     COL_SALES,
     COL_TIMESTAMP,
@@ -36,14 +39,14 @@ def _empty_figure(title: str, message: str = "No data available for the current 
         x=0.5,
         y=0.5,
         showarrow=False,
-        font=dict(size=14, color=NEUTRAL_COLOR),
+        font={"size": 14, "color": NEUTRAL_COLOR},
     )
     fig.update_layout(
         title=title,
         template="plotly_white",
         height=340,
-        xaxis=dict(visible=False),
-        yaxis=dict(visible=False),
+        xaxis={"visible": False},
+        yaxis={"visible": False},
     )
     return fig
 
@@ -52,10 +55,11 @@ def build_timeline_chart(
     agg_df: pd.DataFrame,
     granularity: str,
     proxy_benchmark: float | None = None,
+    rolling_df: pd.DataFrame | None = None,
 ) -> go.Figure:
-    """Build interactive activity timeline (Total, Sales, Redemptions)."""
+    """Build interactive activity timeline (Combined, Sales, Redemptions, optional rolling)."""
     if agg_df.empty:
-        return _empty_figure(f"Ticket Activity Timeline ({granularity})")
+        return _empty_figure(f"Ticket Transaction Timeline ({granularity})")
 
     fig = go.Figure()
     fig.add_trace(
@@ -63,8 +67,9 @@ def build_timeline_chart(
             x=agg_df[COL_TIMESTAMP],
             y=agg_df[COL_TOTAL],
             mode="lines",
-            name="Total Activity (Sales + Redemptions)",
-            line=dict(color=PRIMARY_COLOR, width=1.8),
+            name="Combined (Sales + Redemptions)",
+            line={"color": PRIMARY_COLOR, "width": 1.6},
+            opacity=0.65 if rolling_df is not None else 1.0,
         )
     )
     fig.add_trace(
@@ -73,7 +78,7 @@ def build_timeline_chart(
             y=agg_df[COL_SALES],
             mode="lines",
             name="Sales Count",
-            line=dict(color=SECONDARY_COLOR, width=1.1, dash="dot"),
+            line={"color": SECONDARY_COLOR, "width": 1.1, "dash": "dot"},
             opacity=0.8,
         )
     )
@@ -83,10 +88,30 @@ def build_timeline_chart(
             y=agg_df[COL_REDEMPTIONS],
             mode="lines",
             name="Redemption Count",
-            line=dict(color=AMBER_COLOR, width=1.1, dash="dash"),
+            line={"color": AMBER_COLOR, "width": 1.1, "dash": "dash"},
             opacity=0.8,
         )
     )
+
+    if rolling_df is not None and not rolling_df.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=rolling_df[COL_TIMESTAMP],
+                y=rolling_df["rolling_7d_mean"],
+                mode="lines",
+                name="7-Day Rolling Mean (Combined)",
+                line={"color": "#1E293B", "width": 2.0},
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=rolling_df[COL_TIMESTAMP],
+                y=rolling_df["rolling_30d_mean"],
+                mode="lines",
+                name="30-Day Rolling Mean (Combined)",
+                line={"color": ALERT_COLOR, "width": 2.2},
+            )
+        )
 
     if granularity == "15-minute" and proxy_benchmark is not None:
         fig.add_hline(
@@ -98,28 +123,75 @@ def build_timeline_chart(
         )
 
     fig.update_layout(
-        title=f"Ticket Activity Timeline — {granularity} Aggregation",
+        title=f"Ticket Transaction Timeline — {granularity} Aggregation",
         xaxis_title="Timestamp (Interval End)",
-        yaxis_title="Ticket Count (Sales + Redemptions)",
+        yaxis_title="Transaction Count (Events, Not Unique Riders)",
         template="plotly_white",
         hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        height=420,
-        margin=dict(l=50, r=20, t=70, b=50),
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+        height=430,
+        margin={"l": 50, "r": 20, "t": 75, "b": 50},
+    )
+    return fig
+
+
+def build_rolling_trend_chart(rolling_df: pd.DataFrame) -> go.Figure:
+    """Daily Combined Transactions with 7-day and 30-day rolling averages."""
+    if rolling_df.empty:
+        return _empty_figure("Rolling 7-Day & 30-Day Trends")
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=rolling_df[COL_TIMESTAMP],
+            y=rolling_df[COL_TOTAL],
+            mode="lines",
+            name="Daily Combined",
+            line={"color": "#94A3B8", "width": 0.9},
+            opacity=0.55,
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=rolling_df[COL_TIMESTAMP],
+            y=rolling_df["rolling_7d_mean"],
+            mode="lines",
+            name="7-Day Rolling Mean",
+            line={"color": PRIMARY_COLOR, "width": 1.8},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=rolling_df[COL_TIMESTAMP],
+            y=rolling_df["rolling_30d_mean"],
+            mode="lines",
+            name="30-Day Rolling Mean",
+            line={"color": ALERT_COLOR, "width": 2.2},
+        )
+    )
+    fig.update_layout(
+        title="Daily Combined Transactions — 7-Day & 30-Day Rolling Means",
+        xaxis_title="Date",
+        yaxis_title="Combined Transactions / Day",
+        template="plotly_white",
+        hovermode="x unified",
+        height=370,
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
     )
     return fig
 
 
 def build_congestion_heatmap(df: pd.DataFrame) -> go.Figure:
-    """Day-of-week × Hour-of-day heatmap of mean Operational Load Index (0–100)."""
+    """Day-of-week × Hour-of-day heatmap of mean Activity Intensity Index (0–100, no RPR)."""
     if df.empty:
-        return _empty_figure("Congestion Pressure Heatmap (Day × Hour)")
+        return _empty_figure("Activity Intensity Heatmap (Day × Hour)")
 
     pivot = (
         df.pivot_table(
             index="day_of_week",
             columns="hour",
-            values=COL_LOAD_INDEX,
+            values=COL_ACTIVITY_INDEX,
             aggfunc="mean",
             observed=False,
         )
@@ -129,29 +201,29 @@ def build_congestion_heatmap(df: pd.DataFrame) -> go.Figure:
         pivot,
         aspect="auto",
         color_continuous_scale="YlOrRd",
-        labels=dict(x="Hour of Day", y="Day of Week", color="Load Index (0–100)"),
-        title="Average Operational Load Index by Day of Week & Hour",
+        labels={"x": "Hour of Day", "y": "Day of Week", "color": "Activity Index (0–100)"},
+        title="Average Activity Intensity Index (0–100, Clipped, No RPR) by Day & Hour",
     )
     fig.update_layout(
         template="plotly_white",
         height=390,
-        margin=dict(l=50, r=20, t=60, b=50),
-        xaxis=dict(dtick=1),
+        margin={"l": 50, "r": 20, "t": 60, "b": 50},
+        xaxis={"dtick": 1},
     )
     return fig
 
 
 def build_idle_heatmap(df: pd.DataFrame) -> go.Figure:
-    """Day-of-week × Hour-of-day heatmap of Sustained Idle interval share (%)."""
+    """Day-of-week × Hour-of-day heatmap of Sustained Low-Activity interval share (%)."""
     if df.empty:
-        return _empty_figure("Sustained Idle Share Heatmap (Day × Hour)")
+        return _empty_figure("Sustained Low-Activity Share Heatmap (Day × Hour)")
 
-    idle_pct = df.assign(_idle_pct=df[COL_IS_SUSTAINED_IDLE].astype(float) * 100.0)
+    low_pct = df.assign(_low_pct=df[COL_IS_SUSTAINED_LOW].astype(float) * 100.0)
     pivot = (
-        idle_pct.pivot_table(
+        low_pct.pivot_table(
             index="day_of_week",
             columns="hour",
-            values="_idle_pct",
+            values="_low_pct",
             aggfunc="mean",
             observed=False,
         )
@@ -163,28 +235,71 @@ def build_idle_heatmap(df: pd.DataFrame) -> go.Figure:
         color_continuous_scale="Blues",
         zmin=0,
         zmax=100,
-        labels=dict(x="Hour of Day", y="Day of Week", color="Sustained Idle %"),
+        labels={"x": "Hour of Day", "y": "Day of Week", "color": "Sustained Low %"},
         title="Sustained Low-Activity Share (%) by Day of Week & Hour",
     )
     fig.update_layout(
         template="plotly_white",
         height=390,
-        margin=dict(l=50, r=20, t=60, b=50),
-        xaxis=dict(dtick=1),
+        margin={"l": 50, "r": 20, "t": 60, "b": 50},
+        xaxis={"dtick": 1},
+    )
+    return fig
+
+
+def build_hourly_mean_median_chart(hourly_df: pd.DataFrame) -> go.Figure:
+    """Hourly overlay comparing Mean, Median, and P90 15-min Combined Transactions."""
+    if hourly_df.empty:
+        return _empty_figure("Hourly Profile: Mean vs Median vs P90")
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=hourly_df["hour"],
+            y=hourly_df["p90"],
+            mode="lines+markers",
+            name="P90",
+            line={"color": ALERT_COLOR, "width": 1.6, "dash": "dash"},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=hourly_df["hour"],
+            y=hourly_df["mean"],
+            mode="lines+markers",
+            name="Mean",
+            line={"color": PRIMARY_COLOR, "width": 2.2},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=hourly_df["hour"],
+            y=hourly_df["median"],
+            mode="lines+markers",
+            name="Median",
+            line={"color": SECONDARY_COLOR, "width": 2.2},
+        )
+    )
+    fig.update_layout(
+        title="Hourly 15-Min Combined Transactions — Mean vs Median vs P90",
+        xaxis_title="Hour of Day",
+        yaxis_title="Combined Transactions / 15-min Slot",
+        template="plotly_white",
+        hovermode="x unified",
+        xaxis={"dtick": 2},
+        height=360,
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
     )
     return fig
 
 
 def build_weekday_weekend_chart(df: pd.DataFrame) -> go.Figure:
-    """Hourly mean Total Activity profile comparing Weekday vs Weekend."""
+    """Hourly mean Combined Transactions comparing Weekday vs Weekend."""
     if df.empty:
         return _empty_figure("Weekday vs Weekend Hourly Profile")
 
-    grouped = (
-        df.groupby(["hour", "day_type"], observed=True)[COL_TOTAL]
-        .mean()
-        .reset_index()
-    )
+    grouped = df.groupby(["hour", "day_type"], observed=True)[COL_TOTAL].mean().reset_index()
     fig = px.line(
         grouped,
         x="hour",
@@ -192,21 +307,32 @@ def build_weekday_weekend_chart(df: pd.DataFrame) -> go.Figure:
         color="day_type",
         markers=True,
         color_discrete_map={"Weekday": PRIMARY_COLOR, "Weekend": ALERT_COLOR},
-        labels=dict(hour="Hour of Day", total_activity="Mean Tickets / 15-min Slot", day_type="Day Type"),
-        title="Weekday vs Weekend — Mean 15-Minute Activity by Hour",
+        labels={
+            "hour": "Hour of Day",
+            "total_activity": "Mean Combined / 15-min Slot",
+            "day_type": "Day Type",
+        },
+        title="Weekday vs Weekend (Hourly Mean)",
     )
     fig.update_layout(
         template="plotly_white",
         height=360,
-        xaxis=dict(dtick=2),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, title_text=""),
-        margin=dict(l=50, r=20, t=70, b=50),
+        xaxis={"dtick": 2},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "title_text": "",
+        },
+        margin={"l": 50, "r": 20, "t": 75, "b": 50},
     )
     return fig
 
 
 def build_seasonal_comparison_chart(df: pd.DataFrame) -> go.Figure:
-    """Bar chart comparing mean 15-minute Total Activity by Season."""
+    """Bar chart comparing mean 15-minute Combined Transactions by Season."""
     if df.empty:
         return _empty_figure("Seasonal Comparison")
 
@@ -229,8 +355,12 @@ def build_seasonal_comparison_chart(df: pd.DataFrame) -> go.Figure:
             "Fall": "#F58518",
         },
         hover_data={"intervals": ":,"},
-        labels=dict(season="Season", mean_activity="Mean Tickets / 15-min Slot", intervals="15-min Slots"),
-        title="Mean 15-Minute Activity by Season",
+        labels={
+            "season": "Season",
+            "mean_activity": "Mean Combined / 15-min Slot",
+            "intervals": "15-min Slots",
+        },
+        title="Mean 15-Minute Combined Transactions by Season",
     )
     fig.update_layout(template="plotly_white", showlegend=False, height=360)
     return fig
@@ -245,7 +375,7 @@ def build_summer_offseason_chart(df: pd.DataFrame) -> go.Figure:
         df.groupby("period_type", observed=True)
         .agg(
             mean_activity=(COL_TOTAL, "mean"),
-            load_index=(COL_LOAD_INDEX, "mean"),
+            activity_index=(COL_ACTIVITY_INDEX, "mean"),
             intervals=(COL_TOTAL, "count"),
         )
         .reset_index()
@@ -260,47 +390,311 @@ def build_summer_offseason_chart(df: pd.DataFrame) -> go.Figure:
             "Summer (Jun–Aug)": ALERT_COLOR,
             "Off-Season (Sep–May)": PRIMARY_COLOR,
         },
-        hover_data={"load_index": ":.1f", "intervals": ":,"},
-        labels=dict(
-            period_type="Period",
-            mean_activity="Mean Tickets / 15-min Slot",
-            load_index="Mean Load Index",
-            intervals="15-min Slots",
-        ),
+        hover_data={"activity_index": ":.1f", "intervals": ":,"},
+        labels={
+            "period_type": "Period",
+            "mean_activity": "Mean Combined / 15-min Slot",
+            "activity_index": "Mean Activity Index",
+            "intervals": "15-min Slots",
+        },
         title="Summer (Jun–Aug) vs Off-Season (Sep–May)",
     )
     fig.update_layout(template="plotly_white", showlegend=False, height=360)
     return fig
 
 
-def build_yearly_trend_chart(df: pd.DataFrame) -> go.Figure:
-    """Bar chart of annual Total Activity with partial-year annotations."""
-    if df.empty:
-        return _empty_figure("Yearly Total Ticket Activity")
+def build_yearly_trend_chart(yearly_df: pd.DataFrame) -> go.Figure:
+    """Bar chart of annual Combined Transactions with partial-year annotations."""
+    if yearly_df.empty:
+        return _empty_figure("Yearly Total Combined Transactions")
 
-    yearly = (
-        df.groupby("year", observed=True)
-        .agg(total=(COL_TOTAL, "sum"), mean_slot=(COL_TOTAL, "mean"), slots=(COL_TOTAL, "count"))
-        .reset_index()
+    plot_df = yearly_df.copy()
+    plot_df["color_group"] = plot_df["year"].map(
+        lambda y: "Partial Year" if int(y) in PARTIAL_YEARS else "Full Year"
     )
-    yearly["note"] = yearly["year"].map(lambda y: PARTIAL_YEARS.get(int(y), "Full year"))
-    yearly["color_group"] = yearly["year"].map(lambda y: "Partial Year" if int(y) in PARTIAL_YEARS else "Full Year")
-
     fig = px.bar(
-        yearly,
+        plot_df,
         x="year",
-        y="total",
+        y="total_sum",
         color="color_group",
         color_discrete_map={"Full Year": PRIMARY_COLOR, "Partial Year": AMBER_COLOR},
-        hover_data={"mean_slot": ":.1f", "slots": ":,", "note": True, "color_group": False},
-        labels=dict(year="Year", total="Total Ticket Activity (Sales + Redemptions)", mean_slot="Mean/15-min Slot"),
-        title="Annual Total Ticket Activity (Partial Years Highlighted)",
+        hover_data={
+            "mean_total": ":.1f",
+            "coverage_pct": ":.1f",
+            "note": True,
+            "color_group": False,
+        },
+        labels={
+            "year": "Year",
+            "total_sum": "Combined Transactions (Sales + Redemptions)",
+            "mean_total": "Mean / Slot",
+            "coverage_pct": "Coverage %",
+        },
+        title="Annual Combined Transactions (Partial Years Highlighted)",
     )
     fig.update_layout(
         template="plotly_white",
-        height=380,
-        xaxis=dict(dtick=1),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, title=""),
+        height=370,
+        xaxis={"dtick": 1},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "title_text": "",
+        },
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
+    )
+    return fig
+
+
+def build_yoy_change_chart(yearly_df: pd.DataFrame) -> go.Figure:
+    """Bar chart of Year-over-Year % change in Combined Transactions."""
+    if yearly_df.empty or yearly_df["yoy_change_pct"].dropna().empty:
+        return _empty_figure("Year-over-Year % Change")
+
+    plot_df = yearly_df.dropna(subset=["yoy_change_pct"]).copy()
+    plot_df["direction"] = np.where(
+        plot_df["is_partial_year"],
+        "Partial Year",
+        np.where(plot_df["yoy_change_pct"] >= 0, "Increase", "Decrease"),
+    )
+    fig = px.bar(
+        plot_df,
+        x="year",
+        y="yoy_change_pct",
+        text_auto=".1f",
+        color="direction",
+        color_discrete_map={
+            "Increase": SECONDARY_COLOR,
+            "Decrease": ALERT_COLOR,
+            "Partial Year": AMBER_COLOR,
+        },
+        hover_data={"total_sum": ":,", "note": True, "direction": False},
+        labels={"year": "Year", "yoy_change_pct": "YoY Change (%)"},
+        title="Year-over-Year % Change (2015/2025 Partial Years Noted)",
+    )
+    fig.add_hline(y=0, line_color="#475569", line_width=1)
+    fig.update_layout(
+        template="plotly_white",
+        height=360,
+        xaxis={"dtick": 1},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "title_text": "",
+        },
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
+    )
+    return fig
+
+
+def build_net_balance_trend_chart(yearly_df: pd.DataFrame) -> go.Figure:
+    """Bar chart of annual Net Ticket Balance (Sales - Redemptions)."""
+    if yearly_df.empty:
+        return _empty_figure("Annual Net Ticket Balance (Sales − Redemptions)")
+
+    plot_df = yearly_df.copy()
+    plot_df["sign"] = np.where(plot_df["net_balance"] >= 0, "Net Sales Surplus", "Net Redemption Surplus")
+    fig = px.bar(
+        plot_df,
+        x="year",
+        y="net_balance",
+        color="sign",
+        color_discrete_map={
+            "Net Sales Surplus": PRIMARY_COLOR,
+            "Net Redemption Surplus": AMBER_COLOR,
+        },
+        hover_data={"sales_sum": ":,", "redemptions_sum": ":,", "note": True, "sign": False},
+        labels={"year": "Year", "net_balance": "Sales − Redemptions"},
+        title="Annual Net Ticket Balance (Sales − Redemptions)",
+    )
+    fig.add_hline(y=0, line_color="#475569", line_width=1)
+    fig.update_layout(
+        template="plotly_white",
+        height=360,
+        xaxis={"dtick": 1},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "title_text": "",
+        },
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
+    )
+    return fig
+
+
+def build_distribution_chart(
+    df: pd.DataFrame,
+    iqr_upper: float | None = None,
+    proxy_benchmark: float | None = None,
+) -> go.Figure:
+    """Histogram of 15-min Combined Transactions (log Y-axis to reveal skew + tail)."""
+    if df.empty:
+        return _empty_figure("Distribution of 15-Minute Combined Transactions")
+
+    sample = df[COL_TOTAL]
+    if len(sample) > 50_000:
+        sample = sample.sample(n=50_000, random_state=42)
+    upper_clip = float(np.percentile(sample, 99.8))
+    clipped = sample.clip(upper=upper_clip)
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Histogram(
+            x=clipped,
+            nbinsx=60,
+            name="15-min Intervals",
+            marker_color=PRIMARY_COLOR,
+            opacity=0.85,
+        )
+    )
+    if iqr_upper is not None and iqr_upper <= upper_clip:
+        fig.add_vline(
+            x=iqr_upper,
+            line_dash="dot",
+            line_color=AMBER_COLOR,
+            annotation_text=f"IQR fence ({iqr_upper:.0f})",
+            annotation_position="top right",
+        )
+    if proxy_benchmark is not None and proxy_benchmark <= upper_clip:
+        fig.add_vline(
+            x=proxy_benchmark,
+            line_dash="dash",
+            line_color=ALERT_COLOR,
+            annotation_text=f"P99 ({proxy_benchmark:.0f})",
+            annotation_position="top left",
+        )
+    fig.update_layout(
+        title="Distribution (Log Count, ≤P99.8)",
+        xaxis_title="Combined Transactions / 15-min Slot",
+        yaxis_title="Interval Count (log scale)",
+        yaxis_type="log",
+        template="plotly_white",
+        height=370,
+        margin={"l": 50, "r": 20, "t": 70, "b": 50},
+    )
+    return fig
+
+
+def build_sales_redemptions_scatter(
+    df: pd.DataFrame,
+    pearson_r: float | None = None,
+    spearman_rho: float | None = None,
+    max_points: int = 6000,
+) -> go.Figure:
+    """Scatter of Sales vs Redemptions highlighting suspected batch-sync bursts."""
+    if df.empty:
+        return _empty_figure("Sales vs Redemptions Relationship")
+
+    bs_mask = df[COL_IS_BATCH_SYNC] if COL_IS_BATCH_SYNC in df.columns else pd.Series(False, index=df.index)
+    bs = df.loc[bs_mask]
+    normal = df.loc[~bs_mask]
+    if len(normal) > max_points:
+        normal = normal.sample(n=max_points, random_state=42)
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scattergl(
+            x=normal[COL_SALES],
+            y=normal[COL_REDEMPTIONS],
+            mode="markers",
+            name=f"Normal (sampled {len(normal):,})",
+            marker={"color": PRIMARY_COLOR, "size": 3, "opacity": 0.35},
+        )
+    )
+    if not bs.empty:
+        fig.add_trace(
+            go.Scattergl(
+                x=bs[COL_SALES],
+                y=bs[COL_REDEMPTIONS],
+                mode="markers",
+                name=f"Suspected Batch-Sync ({len(bs):,})",
+                marker={"color": ALERT_COLOR, "size": 7, "symbol": "diamond"},
+            )
+        )
+
+    max_val = max(float(df[COL_SALES].max()), float(df[COL_REDEMPTIONS].max()), 1.0)
+    fig.add_trace(
+        go.Scatter(
+            x=[0, max_val],
+            y=[0, max_val],
+            mode="lines",
+            name="1:1 Reference Line",
+            line={"color": "#475569", "width": 1, "dash": "dash"},
+        )
+    )
+
+    subtitle = ""
+    if pearson_r is not None and spearman_rho is not None:
+        subtitle = f" (r={pearson_r:.2f}, ρ={spearman_rho:.2f})"
+
+    fig.update_layout(
+        title={"text": f"Sales vs Redemptions{subtitle}", "y": 0.96},
+        xaxis_title="Sales Count / 15-min Slot",
+        yaxis_title="Redemption Count / 15-min Slot",
+        template="plotly_white",
+        height=390,
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.22,
+            "xanchor": "left",
+            "x": 0,
+        },
+        margin={"l": 50, "r": 20, "t": 55, "b": 90},
+    )
+    return fig
+
+
+def build_missingness_split_chart(missingness: dict[str, Any]) -> go.Figure:
+    """Bar chart comparing Daytime (06–23) vs Overnight (00–05) missing-slot rates."""
+    if not missingness or missingness.get("expected_total", 0) == 0:
+        return _empty_figure("Daytime vs Overnight Missingness")
+
+    df_m = pd.DataFrame(
+        [
+            {
+                "band": "Daytime (06:00–23:59)",
+                "missing_pct": missingness["daytime_missing_pct"],
+                "missing_slots": missingness["daytime_missing"],
+                "expected_slots": missingness["daytime_expected"],
+            },
+            {
+                "band": "Overnight (00:00–05:59)",
+                "missing_pct": missingness["overnight_missing_pct"],
+                "missing_slots": missingness["overnight_missing"],
+                "expected_slots": missingness["overnight_expected"],
+            },
+        ]
+    )
+    fig = px.bar(
+        df_m,
+        x="band",
+        y="missing_pct",
+        text_auto=".2f",
+        color="band",
+        color_discrete_map={
+            "Daytime (06:00–23:59)": AMBER_COLOR,
+            "Overnight (00:00–05:59)": PRIMARY_COLOR,
+        },
+        hover_data={"missing_slots": ":,", "expected_slots": ":,"},
+        labels={"band": "Time Band", "missing_pct": "Missing 15-Min Slots (%)"},
+        title="Missing 15-Min Slot Rate — Daytime vs Overnight (Full Dataset)",
+    )
+    fig.update_layout(
+        template="plotly_white",
+        showlegend=False,
+        yaxis={"range": [0, 100]},
+        height=330,
+        margin={"l": 50, "r": 20, "t": 60, "b": 40},
     )
     return fig
 
@@ -310,8 +704,17 @@ def build_anomaly_scatter_chart(df: pd.DataFrame, max_points: int = 8000) -> go.
     if df.empty:
         return _empty_figure("Flagged Anomalies & Extreme Spikes")
 
-    # Prioritize all flagged spikes + downsample normal points for crisp 8GB RAM performance
-    flagged_mask = df[COL_IS_ANOMALY_P995] | df[COL_IS_BATCH_SYNC]
+    p995_col = (
+        df[COL_IS_ANOMALY_P995]
+        if COL_IS_ANOMALY_P995 in df.columns
+        else pd.Series(False, index=df.index)
+    )
+    bs_col = (
+        df[COL_IS_BATCH_SYNC]
+        if COL_IS_BATCH_SYNC in df.columns
+        else pd.Series(False, index=df.index)
+    )
+    flagged_mask = p995_col | bs_col
     flagged = df.loc[flagged_mask]
     normal = df.loc[~flagged_mask]
     if len(normal) > max_points:
@@ -324,21 +727,21 @@ def build_anomaly_scatter_chart(df: pd.DataFrame, max_points: int = 8000) -> go.
             y=normal[COL_TOTAL],
             mode="markers",
             name=f"Normal (sampled {len(normal):,})",
-            marker=dict(color="#94A3B8", size=3, opacity=0.35),
+            marker={"color": "#94A3B8", "size": 3, "opacity": 0.35},
         )
     )
-    only_p995 = flagged.loc[flagged[COL_IS_ANOMALY_P995] & ~flagged[COL_IS_BATCH_SYNC]]
+    only_p995 = flagged.loc[p995_col.loc[flagged.index] & ~bs_col.loc[flagged.index]]
     if not only_p995.empty:
         fig.add_trace(
             go.Scattergl(
                 x=only_p995[COL_TIMESTAMP],
                 y=only_p995[COL_TOTAL],
                 mode="markers",
-                name=f"P99.5 Spike ({len(only_p995):,})",
-                marker=dict(color=AMBER_COLOR, size=5, opacity=0.85),
+                name=f"P99.5 Spike Only ({len(only_p995):,})",
+                marker={"color": AMBER_COLOR, "size": 5, "opacity": 0.85},
             )
         )
-    batch = flagged.loc[flagged[COL_IS_BATCH_SYNC]]
+    batch = flagged.loc[bs_col.loc[flagged.index]]
     if not batch.empty:
         fig.add_trace(
             go.Scattergl(
@@ -346,16 +749,16 @@ def build_anomaly_scatter_chart(df: pd.DataFrame, max_points: int = 8000) -> go.
                 y=batch[COL_TOTAL],
                 mode="markers",
                 name=f"Suspected Batch-Sync ({len(batch):,})",
-                marker=dict(color=ALERT_COLOR, size=7, symbol="diamond"),
+                marker={"color": ALERT_COLOR, "size": 7, "symbol": "diamond"},
             )
         )
 
     fig.update_layout(
         title="Observed 15-Minute Activity — Retained & Flagged Spikes",
         xaxis_title="Timestamp (Interval End)",
-        yaxis_title="Total Activity (Tickets)",
+        yaxis_title="Combined Transactions (Events)",
         template="plotly_white",
         height=400,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
     )
     return fig

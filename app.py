@@ -1,40 +1,65 @@
-"""Streamlit dashboard: Ferry Capacity Utilization & Operational Efficiency Analytics."""
+"""Streamlit dashboard: Ferry Activity & Operational Efficiency Analytics."""
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from src.charts import (
     build_anomaly_scatter_chart,
     build_congestion_heatmap,
+    build_distribution_chart,
+    build_hourly_mean_median_chart,
     build_idle_heatmap,
+    build_missingness_split_chart,
+    build_net_balance_trend_chart,
+    build_rolling_trend_chart,
+    build_sales_redemptions_scatter,
     build_seasonal_comparison_chart,
     build_summer_offseason_chart,
     build_timeline_chart,
     build_weekday_weekend_chart,
     build_yearly_trend_chart,
+    build_yoy_change_chart,
 )
 from src.config import (
-    COL_IS_ANOMALY_IQR,
-    COL_IS_ANOMALY_MODZ,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
-    COL_PRESSURE_RATIO,
+    COL_NET_BALANCE,
+    COL_REDEMPTION_SHARE,
     COL_REDEMPTIONS,
     COL_SALES,
     COL_TIMESTAMP,
     COL_TOTAL,
     DEFAULT_CAPACITY_PERCENTILE,
     DEFAULT_HIGH_UTIL_THRESHOLD_PCT,
-    DEFAULT_IDLE_THRESHOLD_PCT,
+    DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT,
     DEFAULT_STRAIN_THRESHOLD_PCT,
-    DEFAULT_SUSTAINED_IDLE_SLOTS,
+    DEFAULT_SUSTAINED_LOW_SLOTS,
     KPI_METADATA,
     SEASON_ORDER,
 )
-from src.data_loader import load_and_validate_data, summarize_missing_gaps
-from src.features import aggregate_data, compute_proxy_benchmark, engineer_features, filter_data
-from src.kpis import calculate_kpis, generate_alerts, generate_insights
+from src.data_loader import (
+    compute_year_completeness,
+    load_and_validate_data,
+    summarize_missing_gaps,
+)
+from src.features import (
+    aggregate_data,
+    compute_hourly_profile,
+    compute_proxy_benchmark,
+    compute_rolling_daily_trends,
+    compute_top_daily_peaks,
+    compute_yearly_summary,
+    engineer_features,
+    filter_data,
+)
+from src.kpis import (
+    calculate_kpis,
+    compute_spike_sensitivity,
+    generate_alerts,
+    generate_insights,
+)
 
 st.set_page_config(
     page_title="Toronto Island Ferry Analytics",
@@ -46,29 +71,51 @@ st.set_page_config(
 
 @st.cache_data(show_spinner=False)
 def get_base_data(fill_missing_zeros: bool):
+    """Cache raw validated CSV loading keyed by missing-slot policy."""
     return load_and_validate_data(fill_missing_zeros=fill_missing_zeros)
 
 
-def main() -> None:
-    st.title("⛴️ Ferry Capacity Utilization & Operational Efficiency Analytics")
-    st.caption(
-        "Jack Layton Ferry Terminal, Toronto (Centre Island · Hanlan's Point · Ward's Island) — "
-        "**Ticket activity proxy dashboard** (no route, vessel capacity, staffing, or cost data)."
+@st.cache_data(show_spinner=False)
+def get_featured_data(
+    fill_missing_zeros: bool,
+    cap_percentile: float,
+    high_util_pct: float,
+    strain_pct: float,
+    low_activity_pct: float,
+    sustained_slots: int,
+):
+    """Cache feature engineering keyed on all threshold & data parameters."""
+    raw_df, _ = get_base_data(fill_missing_zeros=fill_missing_zeros)
+    base_benchmark = compute_proxy_benchmark(raw_df, percentile=cap_percentile)
+    return engineer_features(
+        raw_df,
+        proxy_benchmark=base_benchmark,
+        high_util_pct=high_util_pct,
+        strain_pct=strain_pct,
+        idle_pct=low_activity_pct,
+        sustained_idle_slots=sustained_slots,
     )
 
-    # Sidebar — Data options & filters
+
+def main() -> None:
+    st.title("⛴️ Ferry Activity & Operational Efficiency Analytics")
+    st.caption(
+        "Jack Layton Ferry Terminal, Toronto (Centre Island · Hanlan's Point · Ward's Island) — "
+        "**Ticket-transaction proxy dashboard** (no route, vessel capacity, staffing, or cost data)."
+    )
+
     with st.sidebar:
         st.header("Data & Filter Controls")
         fill_zeros = st.checkbox(
             "Fill missing 15-min slots with 0",
             value=False,
             help=(
-                "About 30% of 15-minute slots are absent from the source CSV. "
-                "Keep unchecked unless you explicitly want absent slots treated as zero activity."
+                "29.92% of 15-min slots are absent (83.29% overnight missing vs 12.13% daytime). "
+                "Keep unchecked unless you explicitly want absent slots imputed as zero."
             ),
         )
         if fill_zeros:
-            st.warning("Absent 15-min slots are currently imputed as **0** (includes overnight/closures).")
+            st.warning("Absent 15-min slots are imputed as **0** (includes overnight closures).")
 
     try:
         raw_df, quality_report = get_base_data(fill_missing_zeros=fill_zeros)
@@ -93,72 +140,71 @@ def main() -> None:
         else:
             start_date, end_date = date_selection, date_selection
 
-        seasons = st.multiselect(
-            "Season",
-            options=SEASON_ORDER,
-            default=SEASON_ORDER,
-        )
+        seasons = st.multiselect("Season", options=SEASON_ORDER, default=SEASON_ORDER)
         day_types = st.multiselect(
-            "Day Type",
-            options=["Weekday", "Weekend"],
-            default=["Weekday", "Weekend"],
+            "Day Type", options=["Weekday", "Weekend"], default=["Weekday", "Weekend"]
+        )
+        time_band = st.selectbox(
+            "Time Band",
+            options=["All hours", "Daytime (06–23)", "Overnight (00–05)"],
+            index=0,
         )
         granularity = st.selectbox(
-            "Timeline Granularity",
-            options=["Daily", "Hourly", "15-minute"],
-            index=0,
+            "Timeline Granularity", options=["Daily", "Hourly", "15-minute"], index=0
+        )
+        show_rolling = st.checkbox(
+            "Overlay 7d / 30d rolling means (Daily)", value=True
         )
 
         st.divider()
         st.subheader("Proxy Thresholds")
         cap_percentile = st.slider(
-            "Proxy Capacity Percentile",
+            "Proxy Benchmark Percentile",
             min_value=90.0,
             max_value=99.9,
             value=DEFAULT_CAPACITY_PERCENTILE,
             step=0.1,
-            help="Observed 15-min Total Activity percentile used as the denominator proxy.",
+            help="Observed 15-min Combined Transactions percentile used as the proxy ceiling.",
         )
         high_util_pct = st.slider(
-            "High-Load Threshold (% of proxy)",
+            "High-Activity Threshold (% of benchmark)",
             min_value=50,
             max_value=100,
             value=int(DEFAULT_HIGH_UTIL_THRESHOLD_PCT),
         )
         strain_pct = st.slider(
-            "Peak Strain Threshold (% of proxy)",
+            "Peak Strain Threshold (% of benchmark)",
             min_value=60,
             max_value=120,
             value=int(DEFAULT_STRAIN_THRESHOLD_PCT),
         )
-        idle_pct = st.slider(
-            "Idle Threshold (% of proxy)",
+        low_activity_pct = st.slider(
+            "Low-Activity Threshold (% of benchmark)",
             min_value=1,
             max_value=25,
-            value=int(DEFAULT_IDLE_THRESHOLD_PCT),
+            value=int(DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT),
         )
         sustained_slots = st.number_input(
-            "Sustained Idle Slots (×15 min)",
+            "Sustained Low-Activity Slots (×15 min)",
             min_value=2,
             max_value=16,
-            value=DEFAULT_SUSTAINED_IDLE_SLOTS,
+            value=DEFAULT_SUSTAINED_LOW_SLOTS,
             help="Minimum consecutive low-activity 15-min intervals (4 = 1 hour).",
         )
 
-    # Validate invalid date order gracefully
     if start_date > end_date:
-        st.error("Invalid date range: **Start date** is after **End date**. Please fix it in the sidebar.")
+        st.error(
+            "Invalid date range: **Start date** is after **End date**. Fix it in the sidebar."
+        )
         st.stop()
 
-    # Compute proxy benchmark on full observed dataset so comparisons stay consistent across filters
-    base_benchmark = compute_proxy_benchmark(raw_df, percentile=cap_percentile)
-    featured_df, benchmark = engineer_features(
-        raw_df,
-        proxy_benchmark=base_benchmark,
+    featured_df, benchmark = get_featured_data(
+        fill_missing_zeros=fill_zeros,
+        cap_percentile=float(cap_percentile),
         high_util_pct=float(high_util_pct),
         strain_pct=float(strain_pct),
-        idle_pct=float(idle_pct),
-        sustained_idle_slots=int(sustained_slots),
+        low_activity_pct=float(low_activity_pct),
+        sustained_slots=int(sustained_slots),
     )
 
     filtered_df = filter_data(
@@ -167,20 +213,22 @@ def main() -> None:
         end_date=end_date,
         seasons=seasons,
         day_types=day_types,
+        time_band=None if time_band == "All hours" else time_band,
     )
 
     st.info(
         f"**Active Filter:** {start_date} to {end_date} · "
         f"Seasons: {', '.join(seasons) if seasons else 'None'} · "
         f"Day types: {', '.join(day_types) if day_types else 'None'} · "
+        f"Time band: {time_band} · "
         f"Rows: **{len(filtered_df):,}** · "
-        f"Proxy Benchmark (P{cap_percentile:.1f}): **{benchmark:,.1f} tickets/15-min**"
+        f"Benchmark (P{cap_percentile:.1f}): **{benchmark:,.1f} tx/15-min**"
     )
 
     if filtered_df.empty:
         st.warning(
             "No records match your current selection. "
-            "Try selecting at least one Season, Day Type, or a wider Date Range."
+            "Select at least one Season, Day Type, or a wider Date Range."
         )
         st.stop()
 
@@ -188,63 +236,109 @@ def main() -> None:
     alerts = generate_alerts(kpis)
     insights = generate_insights(filtered_df, kpis)
     agg_df = aggregate_data(filtered_df, granularity=granularity)
+    rolling_df = compute_rolling_daily_trends(filtered_df)
+    hourly_df = compute_hourly_profile(filtered_df)
+    yearly_df = compute_yearly_summary(filtered_df)
 
     tab_overview, tab_heatmaps, tab_patterns, tab_anomalies, tab_method = st.tabs(
         [
             "Overview & Timeline",
-            "Congestion & Idle Heatmaps",
-            "Patterns & Comparisons",
+            "Activity & Low-Activity Heatmaps",
+            "Patterns & Distributions",
             "Anomalies & Data Quality",
             "Methodology & Limits",
         ]
     )
 
     with tab_overview:
+        # Phase 1: Explicitly separate Sales, Redemptions, and Combined Transactions
+        st.warning(
+            f"**Double-Counting Notice (Current Filter):** "
+            f"Sales = **{kpis['sales_sum']:,}** · "
+            f"Redemptions = **{kpis['redemptions_sum']:,}** · "
+            f"Combined Transactions (Sales + Redemptions) = **{kpis['total_activity_sum']:,}**. "
+            "Adding sales and redemptions counts *both* purchase and scan events — **not unique passengers**."
+        )
+
         c1, c2, c3, c4, c5 = st.columns(5)
         with c1:
             st.metric(
-                "Capacity Util. (Proxy)",
-                f"{kpis['capacity_utilization_proxy']:.1f}%",
-                help=f"{KPI_METADATA['capacity_utilization_proxy']['formula']} — {KPI_METADATA['capacity_utilization_proxy']['limit']}",
+                "Activity Intensity Index",
+                f"{kpis['activity_intensity_index']:.1f} / 100",
+                help=(
+                    f"{KPI_METADATA['activity_intensity_index']['formula']} — "
+                    f"{KPI_METADATA['activity_intensity_index']['limit']}"
+                ),
             )
-            st.caption("vs P99 proxy benchmark")
+            st.caption(
+                f"Median: {kpis['activity_intensity_median']:.1f} · "
+                f"P90: {kpis['activity_intensity_p90']:.1f} · "
+                f"{kpis['pct_above_benchmark']:.2f}% > P{cap_percentile:.0f}"
+            )
         with c2:
             st.metric(
-                "Congestion Pressure",
-                f"{kpis['congestion_pressure_index']:.1f} / 100",
-                help=f"{KPI_METADATA['congestion_pressure_index']['formula']} — {KPI_METADATA['congestion_pressure_index']['limit']}",
+                "Low-Activity Interval %",
+                f"{kpis['low_activity_pct']:.1f}%",
+                help=(
+                    f"{KPI_METADATA['low_activity_interval_pct']['formula']} — "
+                    f"{KPI_METADATA['low_activity_interval_pct']['limit']}"
+                ),
             )
-            st.caption("weighted load index")
+            day_txt = (
+                f"{kpis['daytime_low_activity_pct']:.1f}% daytime"
+                if kpis["daytime_low_activity_pct"] is not None
+                else "no daytime rows"
+            )
+            st.caption(f"{kpis['sustained_low_activity_pct']:.1f}% sustained · {day_txt}")
         with c3:
             st.metric(
-                "Idle Capacity (Low Act.)",
-                f"{kpis['idle_capacity_pct']:.1f}%",
-                help=f"{KPI_METADATA['idle_capacity_pct']['formula']} — {KPI_METADATA['idle_capacity_pct']['limit']}",
-            )
-            st.caption(f"{kpis['sustained_idle_pct']:.1f}% sustained (≥1 hr)")
-        with c4:
-            st.metric(
                 "Peak Strain Duration",
-                f"{kpis['peak_strain_hours']:.1f} hrs",
-                help=f"{KPI_METADATA['peak_strain_duration']['formula']} — {KPI_METADATA['peak_strain_duration']['limit']}",
+                f"{kpis['peak_strain_hours']:,.1f} hrs",
+                help=(
+                    f"{KPI_METADATA['peak_strain_duration']['formula']} — "
+                    f"{KPI_METADATA['peak_strain_duration']['limit']}"
+                ),
             )
-            st.caption(f"{kpis['peak_strain_intervals']:,} slots ≥ strain threshold")
-        with c5:
+            st.caption(
+                f"{kpis['peak_strain_excl_sync_hours']:,.1f} hrs excl. sync · "
+                f"{kpis['peak_strain_runs_ge_30m']:,} runs ≥30m"
+            )
+        with c4:
             st.metric(
                 "Variability (CV)",
                 f"{kpis['operational_variability_cv']:.2f}",
-                help=f"{KPI_METADATA['operational_variability']['formula']} — {KPI_METADATA['operational_variability']['limit']}",
+                help=(
+                    f"{KPI_METADATA['operational_variability']['formula']} — "
+                    f"{KPI_METADATA['operational_variability']['limit']}"
+                ),
             )
-            st.caption(f"IQR: {kpis['iqr_activity']:.0f} tickets/slot")
-
-        st.caption(
-            f"Totals in selection: **{kpis['total_activity_sum']:,}** total tickets "
-            f"(**{kpis['sales_sum']:,}** sales + **{kpis['redemptions_sum']:,}** redemptions) · "
-            f"Mean RPR: **{kpis['mean_pressure_ratio']:.2f}**"
-        )
+            st.caption(
+                f"{kpis['operational_variability_cv_excl_spikes']:.2f} excl. sync · "
+                f"QCD: {kpis['qcd_activity']:.2f}"
+            )
+        with c5:
+            red_share_str = (
+                f"{kpis['redemption_share_pct']:.1f}%"
+                if kpis["redemption_share_pct"] is not None
+                else "N/A"
+            )
+            st.metric(
+                "Redemption Share",
+                red_share_str,
+                help=(
+                    f"{KPI_METADATA['redemption_share']['formula']} — "
+                    f"{KPI_METADATA['redemption_share']['limit']}"
+                ),
+            )
+            st.caption(f"Net balance (S−R): {kpis['net_ticket_balance_sum']:+,}")
 
         st.plotly_chart(
-            build_timeline_chart(agg_df, granularity=granularity, proxy_benchmark=benchmark),
+            build_timeline_chart(
+                agg_df,
+                granularity=granularity,
+                proxy_benchmark=benchmark,
+                rolling_df=rolling_df if (granularity == "Daily" and show_rolling) else None,
+            ),
             width="stretch",
         )
 
@@ -263,7 +357,7 @@ def main() -> None:
         st.download_button(
             label=f"Download {granularity} Aggregated Data (CSV)",
             data=csv_bytes,
-            file_name=f"ferry_activity_{granularity.lower().replace('-', '')}.csv",
+            file_name=f"ferry_transactions_{granularity.lower().replace('-', '')}.csv",
             mime="text/csv",
         )
 
@@ -271,69 +365,115 @@ def main() -> None:
         st.plotly_chart(build_congestion_heatmap(filtered_df), width="stretch")
         st.plotly_chart(build_idle_heatmap(filtered_df), width="stretch")
         st.caption(
-            "Note: Heatmaps summarize observed 15-minute intervals "
-            "(or zero-filled slots if enabled in the sidebar). "
-            "Late-night hours may contain fewer observations due to terminal closure."
+            "Heatmaps use the **clipped Activity Intensity Index (0–100, no RPR)** so low-volume "
+            "Winter intervals are no longer inflated by zero-sales ratios."
         )
 
     with tab_patterns:
+        st.plotly_chart(build_rolling_trend_chart(rolling_df), width="stretch")
+
         c_left, c_right = st.columns(2)
         with c_left:
-            st.plotly_chart(build_weekday_weekend_chart(filtered_df), width="stretch")
+            st.plotly_chart(build_hourly_mean_median_chart(hourly_df), width="stretch")
             st.plotly_chart(build_seasonal_comparison_chart(filtered_df), width="stretch")
+            st.plotly_chart(build_yearly_trend_chart(yearly_df), width="stretch")
+            st.plotly_chart(
+                build_distribution_chart(
+                    filtered_df,
+                    iqr_upper=quality_report["iqr_upper_fence"],
+                    proxy_benchmark=benchmark,
+                ),
+                width="stretch",
+            )
         with c_right:
+            st.plotly_chart(build_weekday_weekend_chart(filtered_df), width="stretch")
             st.plotly_chart(build_summer_offseason_chart(filtered_df), width="stretch")
-            st.plotly_chart(build_yearly_trend_chart(filtered_df), width="stretch")
+            st.plotly_chart(build_yoy_change_chart(yearly_df), width="stretch")
+            st.plotly_chart(
+                build_sales_redemptions_scatter(
+                    filtered_df,
+                    pearson_r=kpis["pearson_sales_redemptions"],
+                    spearman_rho=kpis["spearman_sales_redemptions"],
+                ),
+                width="stretch",
+            )
 
+        st.plotly_chart(build_net_balance_trend_chart(yearly_df), width="stretch")
         st.caption(
-            "2015 starts on May 1, 2015 and 2025 ends on Dec 21, 2025 — "
-            "annual totals for both years are partial and highlighted in amber."
+            "2015 starts May 1, 2015 and 2025 ends Dec 21, 2025 — annual totals and YoY % changes "
+            "for partial years are highlighted in amber."
         )
 
+        st.subheader("Top 10 Daily Combined Transaction Peaks (Current Filter)")
+        st.dataframe(compute_top_daily_peaks(filtered_df, n=10), width="stretch", hide_index=True)
+
     with tab_anomalies:
-        st.subheader("Data Quality & Integrity Summary (Raw Dataset)")
+        st.subheader("Data Quality & Missingness Summary (Full Raw Dataset)")
+        miss = quality_report["missingness_breakdown"]
         q1, q2, q3, q4 = st.columns(4)
         q1.metric("Raw Observed Rows", f"{quality_report['raw_row_count']:,}")
         with q2:
             st.metric("Missing 15-min Slots", f"{quality_report['missing_15min_slots']:,}")
             st.caption(f"{quality_report['missing_15min_pct']:.2f}% of expected timeline")
-        q3.metric("Duplicate Timestamps", f"{quality_report['duplicate_timestamps']:,}")
-        q4.metric("Unparseable Timestamps", f"{quality_report['unparseable_timestamps']:,}")
+        with q3:
+            st.metric("Daytime Missing (06–23)", f"{miss['daytime_missing_pct']:.2f}%")
+            st.caption(f"{miss['daytime_missing']:,} / {miss['daytime_expected']:,} slots")
+        with q4:
+            st.metric("Overnight Missing (00–05)", f"{miss['overnight_missing_pct']:.2f}%")
+            st.caption(f"{miss['overnight_missing']:,} / {miss['overnight_expected']:,} slots")
 
-        q5, q6, q7, q8 = st.columns(4)
-        q5.metric("IQR Upper Outliers", f"{int(filtered_df[COL_IS_ANOMALY_IQR].sum()):,}")
-        q6.metric("Modified Z (>3.5) Outliers", f"{int(filtered_df[COL_IS_ANOMALY_MODZ].sum()):,}")
-        q7.metric("P99.5 Spikes (Flagged)", f"{int(filtered_df[COL_IS_ANOMALY_P995].sum()):,}")
-        q8.metric("Suspected Batch-Sync", f"{int(filtered_df[COL_IS_BATCH_SYNC].sum()):,}")
+        st.plotly_chart(build_missingness_split_chart(miss), width="stretch")
+
+        st.subheader("Year-Level Data Completeness (Full Raw Dataset)")
+        st.dataframe(compute_year_completeness(raw_df), width="stretch", hide_index=True)
+
+        st.divider()
+        st.subheader("Outlier & Anomaly Flags (Current Filter)")
+        f1, f2, f3, f4 = st.columns(4)
+        f1.metric("IQR Upper Outliers", f"{kpis['anomaly_iqr_count']:,}")
+        f2.metric("Modified Z (>3.5)", f"{kpis['anomaly_modz_count']:,}")
+        f3.metric("P99.5 Spikes (Flagged)", f"{kpis['anomaly_p995_count']:,}")
+        with f4:
+            st.metric("Suspected Batch-Sync", f"{kpis['batch_sync_count']:,}")
+            st.caption(f"{kpis['batch_sync_in_p995_count']:,} also inside P99.5")
 
         st.info(
-            "All spikes and outliers are **retained and flagged** — zero records are silently deleted. "
-            "Suspected batch-sync intervals have Total Activity ≥ 2,000 and |Sales − Redemptions| / Total ≤ 5%."
+            "All spikes and outliers are **retained and flagged** — zero records are silently "
+            "deleted. Suspected batch-sync intervals satisfy Combined Transactions ≥ 2,000 and "
+            "|Sales − Redemptions| / Combined ≤ 5%."
         )
 
         st.plotly_chart(build_anomaly_scatter_chart(filtered_df), width="stretch")
 
-        st.subheader("Top 20 Highest-Activity Intervals (Retained & Flagged)")
-        top_spikes = (
-            filtered_df.nlargest(20, COL_TOTAL)[
+        st.subheader("Spike Sensitivity Analysis (Current Filter)")
+        sens = compute_spike_sensitivity(filtered_df, percentile=float(cap_percentile))
+        if sens:
+            sens_df = pd.DataFrame(
                 [
-                    COL_TIMESTAMP,
-                    COL_SALES,
-                    COL_REDEMPTIONS,
-                    COL_TOTAL,
-                    COL_PRESSURE_RATIO,
-                    COL_IS_ANOMALY_P995,
-                    COL_IS_BATCH_SYNC,
+                    {"Scenario": "All Observed Intervals", **sens["with_all_observed"]},
+                    {"Scenario": "Excluding Suspected Batch-Sync", **sens["excluding_batch_sync"]},
                 ]
+            )
+            st.dataframe(sens_df, width="stretch", hide_index=True)
+
+        st.subheader("Top 20 Highest-Activity Intervals (Current Filter · Retained & Flagged)")
+        top_spikes = filtered_df.nlargest(20, COL_TOTAL)[
+            [
+                COL_TIMESTAMP,
+                COL_SALES,
+                COL_REDEMPTIONS,
+                COL_TOTAL,
+                COL_NET_BALANCE,
+                COL_REDEMPTION_SHARE,
+                COL_IS_ANOMALY_P995,
+                COL_IS_BATCH_SYNC,
             ]
-            .copy()
-        )
-        top_spikes[COL_PRESSURE_RATIO] = top_spikes[COL_PRESSURE_RATIO].round(3)
+        ].copy()
+        top_spikes[COL_REDEMPTION_SHARE] = (top_spikes[COL_REDEMPTION_SHARE] * 100.0).round(1)
         st.dataframe(top_spikes, width="stretch", hide_index=True)
 
-        st.subheader("Largest Missing 15-Minute Slot Gaps (Observed Feed)")
-        gaps_df = summarize_missing_gaps(raw_df)
-        st.dataframe(gaps_df.head(15), width="stretch", hide_index=True)
+        st.subheader("Largest Missing 15-Minute Slot Gaps (Full Raw Dataset)")
+        st.dataframe(summarize_missing_gaps(raw_df).head(15), width="stretch", hide_index=True)
 
     with tab_method:
         st.subheader("KPI Definitions, Formulas, Units & Limitations")
@@ -347,23 +487,35 @@ def main() -> None:
             )
         st.markdown("\n".join(table_lines))
 
-        st.subheader("Engineered Features")
+        st.subheader("Phase 1 KPI Corrections (Audit Remediation)")
         st.markdown(
             """
-            - **Total Activity** = `Sales Count + Redemption Count`
-            - **Redemption Pressure Ratio (RPR)** = `Redemption Count / (Sales Count + 1)`
-            - **Operational Load Index (0–100)** = `0.70 × min(Total / Benchmark, 1) × 100 + 0.30 × min(RPR / 5, 1) × 100`
-            - **Sustained Idle Indicator** = `True` when Total Activity ≤ idle threshold for ≥ N consecutive 15-minute slots (default 4 slots = 1 hour)
+            - **Removed unstable `RPR` from congestion/load scoring:** `Redemptions / (Sales + 1)`
+              exploded when `Sales = 0`, driving **87.3%** of Winter's legacy Load Index despite
+              low Winter volume. Replaced with clipped **Activity Intensity Index (0–100)**.
+            - **Separated transaction streams:** `Sales`, `Redemptions`, and `Combined Transactions`
+              are displayed separately with an explicit double-counting warning.
+            - **Renamed `Idle Capacity %` → `Low-Activity Interval %`:** Avoids implying vessel
+              capacity or empty seats; now broken down by daytime (`06–23`) vs overnight (`00–05`).
+            - **Added bounded `Redemption Share` (`0–100%`) and `Net Ticket Balance` (`Sales − Redemptions`)**
+              as standalone diagnostic indicators.
+            - **Spike-aware insights & sensitivity:** CV, std, and peak strain hours are reported
+              both *with* and *without* suspected batch-sync bursts.
             """
         )
 
-        st.subheader("Critical Data Limitations & Responsible Use")
+        st.subheader("Critical Data Limitations & License Attribution")
         st.markdown(
             """
-            - **Activity ≠ Occupancy:** This dataset contains ticket sales and redemptions aggregated across Jack Layton Ferry Terminal — **no route** (Centre Island, Hanlan's Point, Ward's Island), **no vessel ID/capacity**, **no staffing**, and **no operating cost** fields.
-            - **Do not claim** physical over-capacity, safety violations, crowding hazards, or financial savings from ticket counts alone.
-            - **Absent intervals:** `111,651` of `373,189` 15-minute slots (`29.92%`) are absent from the raw CSV; zero observed rows have both Sales and Redemptions equal to 0.
-            - **Data attribution:** *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).* Derived metrics and charts are independent adaptations and do not imply endorsement by the City of Toronto.
+            - **Activity ≠ Occupancy:** Contains aggregate ticket counts across Jack Layton Ferry
+              Terminal — **no route**, **no vessel ID/capacity**, **no staffing**, and **no cost** fields.
+            - **Do not claim** physical over-capacity, safety violations, or financial savings.
+            - **Missing slots:** `111,651` of `373,189` 15-min slots (`29.92%`) are absent
+              (`83.29%` overnight vs `12.13%` daytime); zero observed rows have both counts equal to 0.
+            - **Data attribution:** *Contains information licensed under the
+              [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).*
+              Derived KPIs and visualizations are independent adaptations and do not imply endorsement
+              by the City of Toronto.
             """
         )
 

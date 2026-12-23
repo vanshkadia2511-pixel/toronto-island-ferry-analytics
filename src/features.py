@@ -1,4 +1,4 @@
-"""Feature engineering, filtering, and time-granularity aggregation."""
+"""Feature engineering, filtering, time-granularity aggregation, and EDA tables."""
 
 from __future__ import annotations
 
@@ -9,31 +9,33 @@ import numpy as np
 import pandas as pd
 
 from src.config import (
+    COL_ACTIVITY_INDEX,
     COL_IS_ANOMALY_IQR,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
+    COL_IS_DAYTIME,
     COL_IS_HIGH_LOAD,
-    COL_IS_IDLE,
+    COL_IS_LOW_ACTIVITY,
     COL_IS_MISSING_SLOT,
     COL_IS_STRAIN,
-    COL_IS_SUSTAINED_IDLE,
-    COL_LOAD_INDEX,
-    COL_PRESSURE_RATIO,
+    COL_IS_SUSTAINED_LOW,
+    COL_NET_BALANCE,
+    COL_REDEMPTION_SHARE,
     COL_REDEMPTIONS,
     COL_SALES,
     COL_TIMESTAMP,
     COL_TOTAL,
+    COL_UTIL_UNCLIPPED,
     DAY_ORDER,
+    DAYTIME_START_HOUR,
     DEFAULT_CAPACITY_PERCENTILE,
     DEFAULT_HIGH_UTIL_THRESHOLD_PCT,
-    DEFAULT_IDLE_THRESHOLD_PCT,
+    DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT,
     DEFAULT_STRAIN_THRESHOLD_PCT,
-    DEFAULT_SUSTAINED_IDLE_SLOTS,
+    DEFAULT_SUSTAINED_LOW_SLOTS,
     GRANULARITY_MAP,
-    LOAD_WEIGHT_PRESSURE,
-    LOAD_WEIGHT_UTILIZATION,
     MONTH_TO_SEASON,
-    PRESSURE_RATIO_CAP,
+    PARTIAL_YEARS,
 )
 
 
@@ -42,7 +44,7 @@ def compute_proxy_benchmark(
     percentile: float = DEFAULT_CAPACITY_PERCENTILE,
     override_value: float | None = None,
 ) -> float:
-    """Compute the proxy capacity benchmark from observed (non-filler) 15-min Total Activity."""
+    """Compute the proxy benchmark from observed (non-filler) 15-min Combined Transactions."""
     if override_value is not None and override_value > 0:
         return float(override_value)
     if df.empty:
@@ -58,21 +60,24 @@ def compute_proxy_benchmark(
 
 
 def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Add date/time, weekday/weekend, season, and summer/off-season features."""
+    """Add date/time, weekday/weekend, daytime/overnight, season, and period features."""
     out = df.copy()
     ts = out[COL_TIMESTAMP]
     out["date"] = ts.dt.date
-    out["year"] = ts.dt.year
-    out["month"] = ts.dt.month
-    out["month_name"] = ts.dt.strftime("%b")
-    out["hour"] = ts.dt.hour
-    out["day_of_week"] = ts.dt.day_name()
-    out["day_of_week_num"] = ts.dt.day_of_week
-    out["is_weekend"] = out["day_of_week_num"] >= 5
+    out["year"] = ts.dt.year.astype("int16")
+    out["month"] = ts.dt.month.astype("int8")
+    out["hour"] = ts.dt.hour.astype("int8")
+    out[COL_IS_DAYTIME] = out["hour"] >= DAYTIME_START_HOUR
+    out["time_band"] = np.where(out[COL_IS_DAYTIME], "Daytime (06–23)", "Overnight (00–05)")
+    out["day_of_week"] = pd.Categorical(
+        ts.dt.day_name(), categories=DAY_ORDER, ordered=True
+    )
+    out["is_weekend"] = ts.dt.day_of_week >= 5
     out["day_type"] = np.where(out["is_weekend"], "Weekend", "Weekday")
     out["season"] = out["month"].map(MONTH_TO_SEASON)
-    out["period_type"] = np.where(out["season"] == "Summer", "Summer (Jun–Aug)", "Off-Season (Sep–May)")
-    out["day_of_week"] = pd.Categorical(out["day_of_week"], categories=DAY_ORDER, ordered=True)
+    out["period_type"] = np.where(
+        out["season"] == "Summer", "Summer (Jun–Aug)", "Off-Season (Sep–May)"
+    )
     return out
 
 
@@ -81,51 +86,60 @@ def engineer_features(
     proxy_benchmark: float | None = None,
     high_util_pct: float = DEFAULT_HIGH_UTIL_THRESHOLD_PCT,
     strain_pct: float = DEFAULT_STRAIN_THRESHOLD_PCT,
-    idle_pct: float = DEFAULT_IDLE_THRESHOLD_PCT,
-    sustained_idle_slots: int = DEFAULT_SUSTAINED_IDLE_SLOTS,
+    idle_pct: float = DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT,
+    sustained_idle_slots: int = DEFAULT_SUSTAINED_LOW_SLOTS,
 ) -> tuple[pd.DataFrame, float]:
-    """Compute analytical features and operational indicators on 15-minute data.
+    """Compute Phase 1 corrected analytical features on 15-minute data.
 
-    Features:
-      - total_activity = sales_count + redemption_count
-      - redemption_pressure_ratio = redemption_count / (sales_count + 1)
-      - operational_load_index (0-100):
-            70% × min(total_activity / proxy_benchmark, 1) × 100
-          + 30% × min(redemption_pressure_ratio / 5.0, 1) × 100
-      - is_idle: total_activity <= proxy_benchmark * (idle_pct / 100)
-      - is_sustained_idle: at least `sustained_idle_slots` consecutive idle intervals
-      - is_high_load / is_strain: utilization >= high_util_pct / strain_pct
+    Key corrections (audit Phase 1):
+      - Removed unstable RPR = Redemptions / (Sales + 1) from load/congestion scoring.
+      - Replaced composite Load Index with pure clipped Activity Intensity Index (0-100):
+            clip(Combined Transactions / Proxy Benchmark, 0, 1) × 100
+      - Added bounded Redemption Share = Redemptions / (Sales + Redemptions) (NaN if total=0)
+        and Net Ticket Balance = Sales - Redemptions as separate indicators.
+      - Renamed idle flags to Low-Activity / Sustained Low-Activity.
     """
     if df.empty:
         return df.copy(), float(proxy_benchmark or 1.0)
 
     out = add_calendar_features(df)
-    out[COL_TOTAL] = out[COL_REDEMPTIONS] + out[COL_SALES]
-    out[COL_PRESSURE_RATIO] = out[COL_REDEMPTIONS] / (out[COL_SALES] + 1.0)
+    sales_i = out[COL_SALES].astype("int64")
+    red_i = out[COL_REDEMPTIONS].astype("int64")
+    total_i = sales_i + red_i
+    out[COL_TOTAL] = total_i.astype("int32")
+    out[COL_NET_BALANCE] = (sales_i - red_i).astype("int32")
+
+    total_f = total_i.to_numpy(dtype="float64")
+    red_f = red_i.to_numpy(dtype="float64")
+    out[COL_REDEMPTION_SHARE] = np.divide(
+        red_f,
+        total_f,
+        out=np.full(len(out), np.nan, dtype="float64"),
+        where=total_f > 0,
+    ).astype("float32")
 
     benchmark = compute_proxy_benchmark(out, override_value=proxy_benchmark)
-    util_frac = np.clip(out[COL_TOTAL] / benchmark, 0.0, 1.0)
-    pressure_frac = np.clip(out[COL_PRESSURE_RATIO] / PRESSURE_RATIO_CAP, 0.0, 1.0)
-    out["utilization_pct"] = (out[COL_TOTAL] / benchmark) * 100.0
-    out[COL_LOAD_INDEX] = (
-        LOAD_WEIGHT_UTILIZATION * util_frac + LOAD_WEIGHT_PRESSURE * pressure_frac
-    ) * 100.0
+    unclipped = (total_f / benchmark) * 100.0
+    out[COL_UTIL_UNCLIPPED] = unclipped.astype("float32")
+    out[COL_ACTIVITY_INDEX] = np.clip(unclipped, 0.0, 100.0).astype("float32")
 
-    idle_threshold = benchmark * (idle_pct / 100.0)
+    low_threshold = benchmark * (idle_pct / 100.0)
     high_threshold = benchmark * (high_util_pct / 100.0)
     strain_threshold = benchmark * (strain_pct / 100.0)
 
-    out[COL_IS_IDLE] = out[COL_TOTAL] <= idle_threshold
-    out[COL_IS_HIGH_LOAD] = out[COL_TOTAL] >= high_threshold
-    out[COL_IS_STRAIN] = out[COL_TOTAL] >= strain_threshold
+    out[COL_IS_LOW_ACTIVITY] = total_f <= low_threshold
+    out[COL_IS_HIGH_LOAD] = total_f >= high_threshold
+    out[COL_IS_STRAIN] = total_f >= strain_threshold
 
-    # Identify sustained idle runs (contiguous timestamps separated by exactly 15 min)
+    # Identify sustained low-activity runs (contiguous 15-min timestamps)
     out = out.sort_values(COL_TIMESTAMP).reset_index(drop=True)
     is_consecutive = out[COL_TIMESTAMP].diff().eq(pd.Timedelta(minutes=15)).fillna(False)
-    run_break = (~out[COL_IS_IDLE]) | (~is_consecutive)
+    run_break = (~out[COL_IS_LOW_ACTIVITY]) | (~is_consecutive)
     run_id = run_break.cumsum()
-    idle_run_len = out.groupby(run_id)[COL_IS_IDLE].transform("sum")
-    out[COL_IS_SUSTAINED_IDLE] = out[COL_IS_IDLE] & (idle_run_len >= max(int(sustained_idle_slots), 1))
+    low_run_len = out.groupby(run_id)[COL_IS_LOW_ACTIVITY].transform("sum")
+    out[COL_IS_SUSTAINED_LOW] = out[COL_IS_LOW_ACTIVITY] & (
+        low_run_len >= max(int(sustained_idle_slots), 1)
+    )
 
     return out, benchmark
 
@@ -137,41 +151,47 @@ def filter_data(
     seasons: Iterable[str] | None = None,
     day_types: Iterable[str] | None = None,
     years: Iterable[int] | None = None,
+    time_band: str | None = None,
 ) -> pd.DataFrame:
-    """Filter DataFrame by date range, seasons, day types, and years safely."""
+    """Filter DataFrame safely by date range, seasons, day types, years, and time band."""
     if df.empty:
         return df.copy()
 
     mask = pd.Series(True, index=df.index)
 
+    if start_date is not None and end_date is not None and (
+        pd.Timestamp(start_date) > pd.Timestamp(end_date)
+    ):
+        return df.iloc[0:0].copy()
+
     if start_date is not None:
-        start_ts = pd.Timestamp(start_date)
-        mask &= df[COL_TIMESTAMP] >= start_ts
+        mask &= df[COL_TIMESTAMP] >= pd.Timestamp(start_date)
     if end_date is not None:
-        # Include full end date up to 23:59:59
         end_ts = pd.Timestamp(end_date) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
         mask &= df[COL_TIMESTAMP] <= end_ts
-    if start_date is not None and end_date is not None:
-        if pd.Timestamp(start_date) > pd.Timestamp(end_date):
-            return df.iloc[0:0].copy()
 
     if seasons is not None:
         season_list = list(seasons)
-        if len(season_list) == 0:
+        if not season_list:
             return df.iloc[0:0].copy()
         mask &= df["season"].isin(season_list)
 
     if day_types is not None:
         dt_list = list(day_types)
-        if len(dt_list) == 0:
+        if not dt_list:
             return df.iloc[0:0].copy()
         mask &= df["day_type"].isin(dt_list)
 
     if years is not None:
         yr_list = list(years)
-        if len(yr_list) == 0:
+        if not yr_list:
             return df.iloc[0:0].copy()
         mask &= df["year"].isin(yr_list)
+
+    if time_band == "Daytime (06–23)":
+        mask &= df[COL_IS_DAYTIME]
+    elif time_band == "Overnight (00–05)":
+        mask &= ~df[COL_IS_DAYTIME]
 
     return df.loc[mask].copy()
 
@@ -192,25 +212,200 @@ def aggregate_data(df: pd.DataFrame, granularity: str = "Daily") -> pd.DataFrame
         COL_SALES: (COL_SALES, "sum"),
         COL_REDEMPTIONS: (COL_REDEMPTIONS, "sum"),
         COL_TOTAL: (COL_TOTAL, "sum"),
-        COL_LOAD_INDEX: (COL_LOAD_INDEX, "mean"),
-        "utilization_pct": ("utilization_pct", "mean"),
+        COL_NET_BALANCE: (COL_NET_BALANCE, "sum"),
+        COL_ACTIVITY_INDEX: (COL_ACTIVITY_INDEX, "mean"),
         "intervals": (COL_TOTAL, "count"),
-        "idle_intervals": (COL_IS_IDLE, "sum"),
-        "sustained_idle_intervals": (COL_IS_SUSTAINED_IDLE, "sum"),
+        "low_activity_intervals": (COL_IS_LOW_ACTIVITY, "sum"),
+        "sustained_low_intervals": (COL_IS_SUSTAINED_LOW, "sum"),
         "strain_intervals": (COL_IS_STRAIN, "sum"),
         "high_load_intervals": (COL_IS_HIGH_LOAD, "sum"),
     }
-    for flag_col in (COL_IS_ANOMALY_IQR, COL_IS_ANOMALY_P995, COL_IS_BATCH_SYNC, COL_IS_MISSING_SLOT):
+    for flag_col in (
+        COL_IS_ANOMALY_IQR,
+        COL_IS_ANOMALY_P995,
+        COL_IS_BATCH_SYNC,
+        COL_IS_MISSING_SLOT,
+    ):
         if flag_col in df.columns:
             agg_dict[f"{flag_col}_count"] = (flag_col, "sum")
 
-    grouped = (
+    grouped = df.set_index(COL_TIMESTAMP).resample(rule).agg(**agg_dict).reset_index()
+    grouped = grouped.loc[grouped["intervals"] > 0].copy()
+
+    # Recompute bounded Redemption Share from summed counts (avoid averaging ratios)
+    tot_f = grouped[COL_TOTAL].to_numpy(dtype="float64")
+    red_f = grouped[COL_REDEMPTIONS].to_numpy(dtype="float64")
+    grouped[COL_REDEMPTION_SHARE] = np.divide(
+        red_f,
+        tot_f,
+        out=np.full(len(grouped), np.nan, dtype="float64"),
+        where=tot_f > 0,
+    )
+    return add_calendar_features(grouped)
+
+
+def compute_rolling_daily_trends(df: pd.DataFrame) -> pd.DataFrame:
+    """Build daily totals with calendar-aware 7-day and 30-day rolling means."""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                COL_TIMESTAMP,
+                COL_TOTAL,
+                COL_SALES,
+                COL_REDEMPTIONS,
+                COL_NET_BALANCE,
+                "rolling_7d_mean",
+                "rolling_30d_mean",
+                "intervals",
+            ]
+        )
+
+    daily = (
         df.set_index(COL_TIMESTAMP)
-        .resample(rule)
-        .agg(**agg_dict)
+        .resample("1D")
+        .agg(
+            total_activity=(COL_TOTAL, "sum"),
+            sales_count=(COL_SALES, "sum"),
+            redemption_count=(COL_REDEMPTIONS, "sum"),
+            net_ticket_balance=(COL_NET_BALANCE, "sum"),
+            intervals=(COL_TOTAL, "count"),
+        )
+    )
+    # Keep rolling means NA-aware over calendar days with zero observed slots
+    active_total = daily[COL_TOTAL].where(daily["intervals"] > 0, np.nan)
+    daily["rolling_7d_mean"] = active_total.rolling(window=7, min_periods=1).mean()
+    daily["rolling_30d_mean"] = active_total.rolling(window=30, min_periods=1).mean()
+    daily = daily.loc[daily["intervals"] > 0].reset_index()
+    return daily
+
+
+def compute_hourly_profile(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute hourly mean, median, P90, and interval counts."""
+    if df.empty:
+        return pd.DataFrame(columns=["hour", "intervals", "mean", "median", "p90", "mean_index"])
+
+    grouped = (
+        df.groupby("hour", observed=True)
+        .agg(
+            intervals=(COL_TOTAL, "count"),
+            mean=(COL_TOTAL, "mean"),
+            median=(COL_TOTAL, "median"),
+            p90=(COL_TOTAL, lambda s: float(np.percentile(s, 90))),
+            mean_index=(COL_ACTIVITY_INDEX, "mean"),
+        )
+        .reset_index()
+        .sort_values("hour")
+    )
+    return grouped.round(2)
+
+
+def compute_yearly_summary(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute annual totals, completeness, Net Ticket Balance, and YoY % change."""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "year",
+                "observed_slots",
+                "expected_slots",
+                "coverage_pct",
+                "sales_sum",
+                "redemptions_sum",
+                "total_sum",
+                "net_balance",
+                "yoy_change_pct",
+                "mean_total",
+                "median_total",
+                "p90_total",
+                "max_total",
+                "is_partial_year",
+                "note",
+            ]
+        )
+
+    obs = df.loc[~df[COL_IS_MISSING_SLOT]] if COL_IS_MISSING_SLOT in df.columns else df
+    if obs.empty:
+        obs = df
+
+    rows = []
+    for year, grp in obs.groupby("year", observed=True):
+        y = int(year)
+        exp = len(pd.date_range(f"{y}-01-01 00:00:00", f"{y}-12-31 23:45:00", freq="15min"))
+        obs_slots = int(grp[COL_TIMESTAMP].nunique())
+        sales_s = int(grp[COL_SALES].sum())
+        red_s = int(grp[COL_REDEMPTIONS].sum())
+        tot_s = sales_s + red_s
+        rows.append(
+            {
+                "year": y,
+                "observed_slots": obs_slots,
+                "expected_slots": exp,
+                "coverage_pct": round(obs_slots / exp * 100.0, 2),
+                "sales_sum": sales_s,
+                "redemptions_sum": red_s,
+                "total_sum": tot_s,
+                "net_balance": sales_s - red_s,
+                "mean_total": round(float(grp[COL_TOTAL].mean()), 2),
+                "median_total": round(float(grp[COL_TOTAL].median()), 2),
+                "p90_total": round(float(np.percentile(grp[COL_TOTAL], 90)), 2),
+                "max_total": int(grp[COL_TOTAL].max()),
+                "is_partial_year": y in PARTIAL_YEARS,
+                "note": PARTIAL_YEARS.get(y, "Full year"),
+            }
+        )
+
+    out = pd.DataFrame(rows).sort_values("year").reset_index(drop=True)
+    out["yoy_change_pct"] = (out["total_sum"].pct_change() * 100.0).round(2)
+    return out
+
+
+def compute_top_daily_peaks(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
+    """Return top N calendar days by Combined Transactions, flagging days with batch-syncs."""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "date",
+                "day_of_week",
+                "sales_count",
+                "redemption_count",
+                "total_activity",
+                "net_ticket_balance",
+                "intervals",
+                "has_batch_sync",
+            ]
+        )
+
+    agg_spec: dict[str, tuple[str, str]] = {
+        "sales_count": (COL_SALES, "sum"),
+        "redemption_count": (COL_REDEMPTIONS, "sum"),
+        "total_activity": (COL_TOTAL, "sum"),
+        "net_ticket_balance": (COL_NET_BALANCE, "sum"),
+        "intervals": (COL_TOTAL, "count"),
+    }
+    if COL_IS_BATCH_SYNC in df.columns:
+        agg_spec["has_batch_sync"] = (COL_IS_BATCH_SYNC, "any")
+
+    daily = (
+        df.assign(date=df[COL_TIMESTAMP].dt.date)
+        .groupby("date", observed=True)
+        .agg(**agg_spec)
         .reset_index()
     )
-    # Drop empty resample buckets where no intervals were present
-    grouped = grouped.loc[grouped["intervals"] > 0].copy()
-    grouped[COL_PRESSURE_RATIO] = grouped[COL_REDEMPTIONS] / (grouped[COL_SALES] + 1.0)
-    return add_calendar_features(grouped)
+    if "has_batch_sync" not in daily.columns:
+        daily["has_batch_sync"] = False
+    daily["day_of_week"] = pd.to_datetime(daily["date"]).dt.day_name()
+    return (
+        daily.sort_values(COL_TOTAL, ascending=False)
+        .head(n)[
+            [
+                "date",
+                "day_of_week",
+                "sales_count",
+                "redemption_count",
+                "total_activity",
+                "net_ticket_balance",
+                "intervals",
+                "has_batch_sync",
+            ]
+        ]
+        .reset_index(drop=True)
+    )
