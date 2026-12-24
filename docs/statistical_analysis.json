@@ -1,0 +1,91 @@
+{
+  "unit_of_analysis": "service_date (daily totals derived from interval_start)",
+  "rationale": "Daily aggregation mitigates 15-min intraday autocorrelation (pseudo-replication). Observations remain serially correlated across consecutive days, so bootstrap CIs should be interpreted as descriptive uncertainty bounds, not i.i.d. causal tests.",
+  "n_service_days": 3882,
+  "weekend_vs_weekday_daily": {
+    "weekend": {
+      "mean": 9704.48,
+      "ci_low": 8987.98,
+      "ci_high": 10431.83,
+      "n": 1108
+    },
+    "weekday": {
+      "mean": 5409.08,
+      "ci_low": 5163.43,
+      "ci_high": 5680.24,
+      "n": 2774
+    },
+    "weekend_median": 3152.0,
+    "weekday_median": 2110.5,
+    "mean_diff": 4295.41,
+    "diff_ci_low": 3525.2,
+    "diff_ci_high": 5037.98,
+    "mean_ratio": 1.794,
+    "ratio_ci_low": 1.643,
+    "ratio_ci_high": 1.954,
+    "cliffs_delta": 0.124,
+    "effect_size_label": "negligible"
+  },
+  "summer_vs_offseason_daily": {
+    "summer": {
+      "mean": 16148.32,
+      "ci_low": 15497.14,
+      "ci_high": 16799.39,
+      "n": 1012
+    },
+    "offseason": {
+      "mean": 3280.57,
+      "ci_low": 3105.96,
+      "ci_high": 3462.28,
+      "n": 2870
+    },
+    "summer_median": 15205.0,
+    "offseason_median": 1500.0,
+    "mean_diff": 12867.74,
+    "diff_ci_low": 12211.89,
+    "diff_ci_high": 13541.03,
+    "mean_ratio": 4.922,
+    "ratio_ci_low": 4.593,
+    "ratio_ci_high": 5.263,
+    "cliffs_delta": 0.756,
+    "effect_size_label": "large"
+  },
+  "seasonal_daily": {
+    "Winter": {
+      "mean": 1034.41,
+      "ci_low": 1003.52,
+      "ci_high": 1065.51,
+      "n": 920,
+      "median": 986.0,
+      "iqr": 566.8
+    },
+    "Spring": {
+      "mean": 3539.24,
+      "ci_low": 3240.81,
+      "ci_high": 3851.1,
+      "n": 949,
+      "median": 1844.0,
+      "iqr": 3193.0
+    },
+    "Summer": {
+      "mean": 16148.32,
+      "ci_low": 15497.14,
+      "ci_high": 16799.39,
+      "n": 1012,
+      "median": 15205.0,
+      "iqr": 14690.0
+    },
+    "Fall": {
+      "mean": 5099.75,
+      "ci_low": 4719.57,
+      "ci_high": 5485.46,
+      "n": 1001,
+      "median": 3047.0,
+      "iqr": 4572.0
+    }
+  },
+  "daily_sales_vs_redemptions_corr": {
+    "pearson_r": 0.981,
+    "spearman_rho": 0.9738
+  }
+}

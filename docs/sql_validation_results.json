@@ -1,0 +1,170 @@
+{
+  "checks_run": 10,
+  "mismatches": 0,
+  "mismatch_details": [],
+  "core_sql": {
+    "row_count": "261538",
+    "distinct_timestamps": "261538",
+    "min_interval_end": "2015-05-01 13:30:00",
+    "max_interval_end": "2025-12-21 22:30:00",
+    "sales_sum": "12972051.0",
+    "redemptions_sum": "12785293.0",
+    "combined_sum": "25757344.0",
+    "net_balance_sum": "186758.0",
+    "redemption_share_pct": "49.64",
+    "mean_total": "98.48",
+    "median_total": "24.0",
+    "p99_benchmark": "961.63",
+    "balanced_burst_count": "36.0"
+  },
+  "low_activity_sensitivity_pct": {
+    "pct_le_5": 20.65,
+    "pct_le_1pct_p99": 29.86,
+    "pct_le_10": 31.99,
+    "pct_le_24_median": 50.09,
+    "pct_le_5pct_p99": 64.69
+  },
+  "season_sql": [
+    {
+      "season": "Summer",
+      "slots": 79225,
+      "combined_sum": 16342097.0,
+      "mean_total": 206.27,
+      "median_total": 88.0,
+      "redemption_share_pct": 48.96
+    },
+    {
+      "season": "Fall",
+      "slots": 68289,
+      "combined_sum": 5104850.0,
+      "mean_total": 74.75,
+      "median_total": 26.0,
+      "redemption_share_pct": 51.06
+    },
+    {
+      "season": "Spring",
+      "slots": 60946,
+      "combined_sum": 3358740.0,
+      "mean_total": 55.11,
+      "median_total": 19.0,
+      "redemption_share_pct": 49.57
+    },
+    {
+      "season": "Winter",
+      "slots": 53078,
+      "combined_sum": 951657.0,
+      "mean_total": 17.93,
+      "median_total": 10.0,
+      "redemption_share_pct": 53.92
+    }
+  ],
+  "day_type_sql": [
+    {
+      "day_type": "Weekday",
+      "slots": 186892,
+      "combined_sum": 15004775.0,
+      "mean_total": 80.29,
+      "median_total": 23.0
+    },
+    {
+      "day_type": "Weekend",
+      "slots": 74646,
+      "combined_sum": 10752569.0,
+      "mean_total": 144.05,
+      "median_total": 30.0
+    }
+  ],
+  "top_10_days_sql": [
+    {
+      "service_date": "2016-08-01",
+      "slots": 88,
+      "sales_sum": 25568.0,
+      "redemptions_sum": 23928.0,
+      "combined_sum": 49496.0,
+      "net_balance": 1640.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2018-07-01",
+      "slots": 92,
+      "sales_sum": 23675.0,
+      "redemptions_sum": 25748.0,
+      "combined_sum": 49423.0,
+      "net_balance": -2073.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2015-07-18",
+      "slots": 66,
+      "sales_sum": 23354.0,
+      "redemptions_sum": 23889.0,
+      "combined_sum": 47243.0,
+      "net_balance": -535.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2025-07-12",
+      "slots": 90,
+      "sales_sum": 22474.0,
+      "redemptions_sum": 24341.0,
+      "combined_sum": 46815.0,
+      "net_balance": -1867.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2018-08-05",
+      "slots": 86,
+      "sales_sum": 22571.0,
+      "redemptions_sum": 23399.0,
+      "combined_sum": 45970.0,
+      "net_balance": -828.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2016-07-16",
+      "slots": 88,
+      "sales_sum": 23164.0,
+      "redemptions_sum": 22690.0,
+      "combined_sum": 45854.0,
+      "net_balance": 474.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2016-06-18",
+      "slots": 90,
+      "sales_sum": 21818.0,
+      "redemptions_sum": 23584.0,
+      "combined_sum": 45402.0,
+      "net_balance": -1766.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2018-08-11",
+      "slots": 85,
+      "sales_sum": 21778.0,
+      "redemptions_sum": 23260.0,
+      "combined_sum": 45038.0,
+      "net_balance": -1482.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2016-07-17",
+      "slots": 83,
+      "sales_sum": 20647.0,
+      "redemptions_sum": 22694.0,
+      "combined_sum": 43341.0,
+      "net_balance": -2047.0,
+      "has_burst_flag": false
+    },
+    {
+      "service_date": "2022-07-16",
+      "slots": 92,
+      "sales_sum": 20462.0,
+      "redemptions_sum": 22798.0,
+      "combined_sum": 43260.0,
+      "net_balance": -2336.0,
+      "has_burst_flag": false
+    }
+  ],
+  "yearly_sql_rows": 11
+}
