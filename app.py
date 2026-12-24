@@ -272,8 +272,7 @@ def main() -> None:
             )
             st.caption(
                 f"Median: {kpis['activity_intensity_median']:.1f} · "
-                f"P90: {kpis['activity_intensity_p90']:.1f} · "
-                f"{kpis['pct_above_benchmark']:.2f}% > P{cap_percentile:.0f}"
+                f"P90: {kpis['activity_intensity_p90']:.1f}"
             )
         with c2:
             st.metric(

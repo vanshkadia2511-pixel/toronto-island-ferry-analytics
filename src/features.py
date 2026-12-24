@@ -10,6 +10,7 @@ import pandas as pd
 
 from src.config import (
     COL_ACTIVITY_INDEX,
+    COL_INTERVAL_START,
     COL_IS_ANOMALY_IQR,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
@@ -20,6 +21,7 @@ from src.config import (
     COL_IS_STRAIN,
     COL_IS_SUSTAINED_LOW,
     COL_NET_BALANCE,
+    COL_PRESSURE_RATIO,
     COL_REDEMPTION_SHARE,
     COL_REDEMPTIONS,
     COL_SALES,
@@ -60,9 +62,14 @@ def compute_proxy_benchmark(
 
 
 def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Add date/time, weekday/weekend, daytime/overnight, season, and period features."""
+    """Add calendar features derived from interval_start (timestamp - 15 min).
+
+    Source `timestamp` is the 15-min interval END, so e.g. 00:00 represents
+    23:45-00:00 of the previous day and 06:00 represents 05:45-06:00 (overnight).
+    """
     out = df.copy()
-    ts = out[COL_TIMESTAMP]
+    ts = out[COL_TIMESTAMP] - pd.Timedelta(minutes=15)
+    out[COL_INTERVAL_START] = ts
     out["date"] = ts.dt.date
     out["year"] = ts.dt.year.astype("int16")
     out["month"] = ts.dt.month.astype("int8")
@@ -117,6 +124,8 @@ def engineer_features(
         out=np.full(len(out), np.nan, dtype="float64"),
         where=total_f > 0,
     ).astype("float32")
+    # Restored standalone diagnostic feature (kept strictly OUT of Activity Intensity Index)
+    out[COL_PRESSURE_RATIO] = (red_f / (sales_i.to_numpy(dtype="float64") + 1.0)).astype("float32")
 
     benchmark = compute_proxy_benchmark(out, override_value=proxy_benchmark)
     unclipped = (total_f / benchmark) * 100.0

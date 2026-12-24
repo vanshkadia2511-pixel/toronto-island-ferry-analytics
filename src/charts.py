@@ -61,11 +61,18 @@ def build_timeline_chart(
     if agg_df.empty:
         return _empty_figure(f"Ticket Transaction Timeline ({granularity})")
 
+    plot_df = agg_df
+    ds_note = ""
+    if granularity == "15-minute" and len(agg_df) > 10_000:
+        step = max(len(agg_df) // 10_000, 1)
+        plot_df = agg_df.iloc[::step]
+        ds_note = f" (every {step}th point shown)"
+
     fig = go.Figure()
     fig.add_trace(
         go.Scatter(
-            x=agg_df[COL_TIMESTAMP],
-            y=agg_df[COL_TOTAL],
+            x=plot_df[COL_TIMESTAMP],
+            y=plot_df[COL_TOTAL],
             mode="lines",
             name="Combined (Sales + Redemptions)",
             line={"color": PRIMARY_COLOR, "width": 1.6},
@@ -74,8 +81,8 @@ def build_timeline_chart(
     )
     fig.add_trace(
         go.Scatter(
-            x=agg_df[COL_TIMESTAMP],
-            y=agg_df[COL_SALES],
+            x=plot_df[COL_TIMESTAMP],
+            y=plot_df[COL_SALES],
             mode="lines",
             name="Sales Count",
             line={"color": SECONDARY_COLOR, "width": 1.1, "dash": "dot"},
@@ -84,8 +91,8 @@ def build_timeline_chart(
     )
     fig.add_trace(
         go.Scatter(
-            x=agg_df[COL_TIMESTAMP],
-            y=agg_df[COL_REDEMPTIONS],
+            x=plot_df[COL_TIMESTAMP],
+            y=plot_df[COL_REDEMPTIONS],
             mode="lines",
             name="Redemption Count",
             line={"color": AMBER_COLOR, "width": 1.1, "dash": "dash"},
@@ -123,7 +130,7 @@ def build_timeline_chart(
         )
 
     fig.update_layout(
-        title=f"Ticket Transaction Timeline — {granularity} Aggregation",
+        title=f"Ticket Transaction Timeline — {granularity} Aggregation{ds_note}",
         xaxis_title="Timestamp (Interval End)",
         yaxis_title="Transaction Count (Events, Not Unique Riders)",
         template="plotly_white",

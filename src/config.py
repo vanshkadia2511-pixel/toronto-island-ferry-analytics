@@ -16,6 +16,8 @@ COL_SALES = "sales_count"
 COL_TOTAL = "total_activity"
 COL_NET_BALANCE = "net_ticket_balance"
 COL_REDEMPTION_SHARE = "redemption_share"
+COL_PRESSURE_RATIO = "redemption_pressure_ratio"
+COL_INTERVAL_START = "interval_start"
 COL_ACTIVITY_INDEX = "activity_intensity_index"
 COL_UTIL_UNCLIPPED = "intensity_unclipped_pct"
 COL_IS_DAYTIME = "is_daytime"
@@ -63,7 +65,7 @@ DAYTIME_END_HOUR = 23
 DEFAULT_CAPACITY_PERCENTILE = 99.0  # P99 observed 15-min Combined Transactions
 DEFAULT_HIGH_UTIL_THRESHOLD_PCT = 75.0  # % of proxy benchmark considered high activity
 DEFAULT_STRAIN_THRESHOLD_PCT = 90.0  # % of proxy benchmark considered peak strain proxy
-DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT = 5.0  # % of proxy benchmark considered low-activity
+DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT = 1.0  # % of P99 (~9.6 tx/15-min; was 5% = 48.1 > 2x median)
 DEFAULT_SUSTAINED_LOW_SLOTS = 4  # 4 consecutive 15-min intervals = 1 hour
 
 # Batch-sync / upload-burst heuristic thresholds

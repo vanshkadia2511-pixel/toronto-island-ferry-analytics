@@ -27,11 +27,14 @@ from src.charts import (
 )
 from src.config import (
     COL_ACTIVITY_INDEX,
+    COL_INTERVAL_START,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
+    COL_IS_DAYTIME,
     COL_IS_MISSING_SLOT,
     COL_IS_SUSTAINED_LOW,
     COL_NET_BALANCE,
+    COL_PRESSURE_RATIO,
     COL_REDEMPTION_SHARE,
     COL_REDEMPTIONS,
     COL_SALES,
@@ -96,9 +99,39 @@ def test_zero_sales_cannot_inflate_activity_intensity_index() -> None:
     # Redemption Share is bounded [0, 1] and tracked separately
     assert feat.loc[0, COL_REDEMPTION_SHARE] == pytest.approx(1.0)
     assert feat.loc[1, COL_REDEMPTION_SHARE] == pytest.approx(0.5)
+    # Restored standalone Redemption Pressure Ratio = Redemptions / (Sales + 1)
+    assert feat.loc[0, COL_PRESSURE_RATIO] == pytest.approx(10.0)
+    assert feat.loc[1, COL_PRESSURE_RATIO] == pytest.approx(5.0 / 6.0)
     # Net Ticket Balance = Sales - Redemptions
     assert feat.loc[0, COL_NET_BALANCE] == -10
     assert feat.loc[1, COL_NET_BALANCE] == 0
+
+
+def test_interval_end_boundary_assignment() -> None:
+    """Source timestamp is interval END: 00:00 -> prior day 23:45; 06:00 -> 05:45 overnight."""
+    ts = pd.Series(
+        [
+            pd.Timestamp("2024-06-01 00:00:00"),  # Actually 2024-05-31 23:45 (Spring)
+            pd.Timestamp("2024-06-01 06:00:00"),  # Actually 2024-06-01 05:45 (Overnight)
+        ]
+    )
+    df = pd.DataFrame(
+        {
+            "source_id": pd.Series([1, 2], dtype="Int32"),
+            COL_TIMESTAMP: ts,
+            COL_SALES: [5, 5],
+            COL_REDEMPTIONS: [5, 5],
+            COL_IS_MISSING_SLOT: [False, False],
+            COL_IS_ANOMALY_P995: [False, False],
+            COL_IS_BATCH_SYNC: [False, False],
+        }
+    )
+    feat, _ = engineer_features(df, proxy_benchmark=100.0)
+    assert feat.loc[0, COL_INTERVAL_START] == pd.Timestamp("2024-05-31 23:45:00")
+    assert feat.loc[0, "date"] == date(2024, 5, 31)
+    assert feat.loc[0, "season"] == "Spring"
+    assert feat.loc[1, COL_INTERVAL_START] == pd.Timestamp("2024-06-01 05:45:00")
+    assert bool(feat.loc[1, COL_IS_DAYTIME]) is False
 
 
 def test_activity_index_clipped_and_sustained_low_activity() -> None:
