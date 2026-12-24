@@ -13,9 +13,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.config import COL_INTERVAL_START, COL_REDEMPTIONS, COL_SALES, COL_TOTAL  # noqa: E402
-from src.data_loader import load_and_validate_data  # noqa: E402
-from src.features import compute_proxy_benchmark, engineer_features  # noqa: E402
+from src.config import COL_INTERVAL_START, COL_REDEMPTIONS, COL_SALES, COL_TOTAL
+from src.data_loader import load_and_validate_data
+from src.features import compute_proxy_benchmark, engineer_features
 
 
 def _bootstrap_mean_ci(

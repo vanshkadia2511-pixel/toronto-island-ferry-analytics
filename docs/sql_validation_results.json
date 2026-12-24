@@ -1,6 +1,14 @@
 {
-  "checks_run": 10,
+  "checks_run": 48,
   "mismatches": 0,
+  "groups": {
+    "core": 10,
+    "yearly": 11,
+    "yoy": 11,
+    "seasonal": 4,
+    "day_type": 2,
+    "top_10_daily_peaks": 10
+  },
   "mismatch_details": [],
   "core_sql": {
     "row_count": "261538",
@@ -24,6 +32,118 @@
     "pct_le_24_median": 50.09,
     "pct_le_5pct_p99": 64.69
   },
+  "yearly_sql": [
+    {
+      "year": 2015,
+      "observed_slots": 14995,
+      "sales_sum": 1189620.0,
+      "redemptions_sum": 978707.0,
+      "combined_sum": 2168327.0,
+      "net_balance": 210913.0,
+      "mean_total": 144.6,
+      "yoy_change_pct": null
+    },
+    {
+      "year": 2016,
+      "observed_slots": 23240,
+      "sales_sum": 1518428.0,
+      "redemptions_sum": 1425779.0,
+      "combined_sum": 2944207.0,
+      "net_balance": 92649.0,
+      "mean_total": 126.69,
+      "yoy_change_pct": 35.78
+    },
+    {
+      "year": 2017,
+      "observed_slots": 22101,
+      "sales_sum": 682346.0,
+      "redemptions_sum": 698861.0,
+      "combined_sum": 1381207.0,
+      "net_balance": -16515.0,
+      "mean_total": 62.5,
+      "yoy_change_pct": -53.09
+    },
+    {
+      "year": 2018,
+      "observed_slots": 24665,
+      "sales_sum": 1463589.0,
+      "redemptions_sum": 1493560.0,
+      "combined_sum": 2957149.0,
+      "net_balance": -29971.0,
+      "mean_total": 119.89,
+      "yoy_change_pct": 114.1
+    },
+    {
+      "year": 2019,
+      "observed_slots": 24670,
+      "sales_sum": 1249725.0,
+      "redemptions_sum": 1278505.0,
+      "combined_sum": 2528230.0,
+      "net_balance": -28780.0,
+      "mean_total": 102.48,
+      "yoy_change_pct": -14.5
+    },
+    {
+      "year": 2020,
+      "observed_slots": 22741,
+      "sales_sum": 366606.0,
+      "redemptions_sum": 374546.0,
+      "combined_sum": 741152.0,
+      "net_balance": -7940.0,
+      "mean_total": 32.59,
+      "yoy_change_pct": -70.68
+    },
+    {
+      "year": 2021,
+      "observed_slots": 25231,
+      "sales_sum": 782368.0,
+      "redemptions_sum": 773040.0,
+      "combined_sum": 1555408.0,
+      "net_balance": 9328.0,
+      "mean_total": 61.65,
+      "yoy_change_pct": 109.86
+    },
+    {
+      "year": 2022,
+      "observed_slots": 25733,
+      "sales_sum": 1346659.0,
+      "redemptions_sum": 1349778.0,
+      "combined_sum": 2696437.0,
+      "net_balance": -3119.0,
+      "mean_total": 104.79,
+      "yoy_change_pct": 73.36
+    },
+    {
+      "year": 2023,
+      "observed_slots": 26295,
+      "sales_sum": 1491473.0,
+      "redemptions_sum": 1502883.0,
+      "combined_sum": 2994356.0,
+      "net_balance": -11410.0,
+      "mean_total": 113.88,
+      "yoy_change_pct": 11.05
+    },
+    {
+      "year": 2024,
+      "observed_slots": 26261,
+      "sales_sum": 1373563.0,
+      "redemptions_sum": 1390358.0,
+      "combined_sum": 2763921.0,
+      "net_balance": -16795.0,
+      "mean_total": 105.25,
+      "yoy_change_pct": -7.7
+    },
+    {
+      "year": 2025,
+      "observed_slots": 25606,
+      "sales_sum": 1507674.0,
+      "redemptions_sum": 1519276.0,
+      "combined_sum": 3026950.0,
+      "net_balance": -11602.0,
+      "mean_total": 118.21,
+      "yoy_change_pct": 9.52
+    }
+  ],
   "season_sql": [
     {
       "season": "Summer",

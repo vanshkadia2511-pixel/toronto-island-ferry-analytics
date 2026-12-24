@@ -69,13 +69,13 @@ st.set_page_config(
 )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=2, show_spinner=False)
 def get_base_data(fill_missing_zeros: bool):
     """Cache raw validated CSV loading keyed by missing-slot policy."""
     return load_and_validate_data(fill_missing_zeros=fill_missing_zeros)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=4, show_spinner=False)
 def get_featured_data(
     fill_missing_zeros: bool,
     cap_percentile: float,
@@ -97,6 +97,42 @@ def get_featured_data(
     )
 
 
+@st.cache_data(max_entries=4, show_spinner=False)
+def get_csv_download_bytes(
+    fill_missing_zeros: bool,
+    cap_percentile: float,
+    high_util_pct: float,
+    strain_pct: float,
+    low_activity_pct: float,
+    sustained_slots: int,
+    start_date_str: str,
+    end_date_str: str,
+    seasons_key: tuple[str, ...],
+    day_types_key: tuple[str, ...],
+    time_band: str,
+    granularity: str,
+) -> bytes:
+    """Lazily serialize and cache CSV export bytes keyed by lightweight filter primitives."""
+    featured_df, _ = get_featured_data(
+        fill_missing_zeros=fill_missing_zeros,
+        cap_percentile=cap_percentile,
+        high_util_pct=high_util_pct,
+        strain_pct=strain_pct,
+        low_activity_pct=low_activity_pct,
+        sustained_slots=sustained_slots,
+    )
+    filtered_df = filter_data(
+        featured_df,
+        start_date=start_date_str,
+        end_date=end_date_str,
+        seasons=seasons_key,
+        day_types=day_types_key,
+        time_band=None if time_band == "All hours" else time_band,
+    )
+    export_df = aggregate_data(filtered_df, granularity=granularity)
+    return export_df.to_csv(index=False).encode("utf-8")
+
+
 def main() -> None:
     st.title("⛴️ Ferry Activity & Operational Efficiency Analytics")
     st.caption(
@@ -110,7 +146,7 @@ def main() -> None:
             "Fill missing 15-min slots with 0",
             value=False,
             help=(
-                "29.92% of 15-min slots are absent (83.29% overnight missing vs 12.13% daytime). "
+                "Absent 15-min slots are predominantly overnight. "
                 "Keep unchecked unless you explicitly want absent slots imputed as zero."
             ),
         )
@@ -119,24 +155,40 @@ def main() -> None:
 
     try:
         raw_df, quality_report = get_base_data(fill_missing_zeros=fill_zeros)
-    except Exception as exc:
+    except (FileNotFoundError, ValueError, OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         st.error(f"Could not load ferry dataset: {exc}")
         st.stop()
 
-    min_date = raw_df[COL_TIMESTAMP].min().date()
-    max_date = raw_df[COL_TIMESTAMP].max().date()
+    if raw_df.empty:
+        st.error("Loaded ferry dataset contains zero valid records.")
+        st.stop()
+
+    miss_global = quality_report["missingness_breakdown"]
+    interval_starts = raw_df[COL_TIMESTAMP] - pd.Timedelta(minutes=15)
+    min_date = interval_starts.min().date()
+    max_date = interval_starts.max().date()
 
     with st.sidebar:
+        st.caption(
+            f"Missing slots: **{quality_report['missing_15min_pct']:.2f}%** "
+            f"({miss_global['overnight_missing_pct']:.2f}% overnight vs "
+            f"{miss_global['daytime_missing_pct']:.2f}% daytime)."
+        )
         date_selection = st.date_input(
             "Date Range",
             value=(min_date, max_date),
             min_value=min_date,
             max_value=max_date,
         )
-        if isinstance(date_selection, tuple) and len(date_selection) == 2:
-            start_date, end_date = date_selection
-        elif isinstance(date_selection, tuple) and len(date_selection) == 1:
-            start_date, end_date = date_selection[0], date_selection[0]
+        if isinstance(date_selection, tuple):
+            if len(date_selection) == 2:
+                start_date, end_date = date_selection
+            elif len(date_selection) == 1:
+                start_date, end_date = date_selection[0], date_selection[0]
+            else:
+                start_date, end_date = min_date, max_date
+        elif date_selection is None:
+            start_date, end_date = min_date, max_date
         else:
             start_date, end_date = date_selection, date_selection
 
@@ -180,9 +232,10 @@ def main() -> None:
         )
         low_activity_pct = st.slider(
             "Low-Activity Threshold (% of benchmark)",
-            min_value=1,
-            max_value=25,
-            value=int(DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT),
+            min_value=0.5,
+            max_value=25.0,
+            value=float(DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT),
+            step=0.5,
         )
         sustained_slots = st.number_input(
             "Sustained Low-Activity Slots (×15 min)",
@@ -352,10 +405,22 @@ def main() -> None:
             for item in insights:
                 st.markdown(f"- {item}")
 
-        csv_bytes = agg_df.to_csv(index=False).encode("utf-8")
         st.download_button(
             label=f"Download {granularity} Aggregated Data (CSV)",
-            data=csv_bytes,
+            data=lambda: get_csv_download_bytes(
+                fill_missing_zeros=fill_zeros,
+                cap_percentile=float(cap_percentile),
+                high_util_pct=float(high_util_pct),
+                strain_pct=float(strain_pct),
+                low_activity_pct=float(low_activity_pct),
+                sustained_slots=int(sustained_slots),
+                start_date_str=str(start_date),
+                end_date_str=str(end_date),
+                seasons_key=tuple(seasons),
+                day_types_key=tuple(day_types),
+                time_band=time_band,
+                granularity=granularity,
+            ),
             file_name=f"ferry_transactions_{granularity.lower().replace('-', '')}.csv",
             mime="text/csv",
         )
@@ -376,10 +441,13 @@ def main() -> None:
             st.plotly_chart(build_hourly_mean_median_chart(hourly_df), width="stretch")
             st.plotly_chart(build_seasonal_comparison_chart(filtered_df), width="stretch")
             st.plotly_chart(build_yearly_trend_chart(yearly_df), width="stretch")
+            q1_f = float(filtered_df[COL_TOTAL].quantile(0.25))
+            q3_f = float(filtered_df[COL_TOTAL].quantile(0.75))
+            filtered_iqr_upper = q3_f + 1.5 * (q3_f - q1_f)
             st.plotly_chart(
                 build_distribution_chart(
                     filtered_df,
-                    iqr_upper=quality_report["iqr_upper_fence"],
+                    iqr_upper=filtered_iqr_upper,
                     proxy_benchmark=benchmark,
                 ),
                 width="stretch",
@@ -424,7 +492,12 @@ def main() -> None:
         st.plotly_chart(build_missingness_split_chart(miss), width="stretch")
 
         st.subheader("Year-Level Data Completeness (Full Raw Dataset)")
-        st.dataframe(compute_year_completeness(raw_df), width="stretch", hide_index=True)
+        st.dataframe(
+            compute_year_completeness(raw_df),
+            width="stretch",
+            hide_index=True,
+            height=430,
+        )
 
         st.divider()
         st.subheader("Outlier & Anomaly Flags (Current Filter)")
@@ -489,28 +562,36 @@ def main() -> None:
         st.subheader("Phase 1 KPI Corrections (Audit Remediation)")
         st.markdown(
             """
-            - **Removed unstable `RPR` from congestion/load scoring:** `Redemptions / (Sales + 1)`
-              exploded when `Sales = 0`, driving **87.3%** of Winter's legacy Load Index despite
-              low Winter volume. Replaced with clipped **Activity Intensity Index (0–100)**.
+            - **Removed unstable `RPR` from congestion/load scoring (kept standalone):**
+              `redemption_pressure_ratio = Redemptions / (Sales + 1)` exploded when `Sales = 0`,
+              driving **87.3%** of Winter's legacy Load Index despite low Winter volume.
+              It is **restored as a standalone diagnostic feature** in `src/features.py` (strictly
+              excluded from scoring) and replaced in load scoring by the clipped
+              **Activity Intensity Index (0–100)**.
             - **Separated transaction streams:** `Sales`, `Redemptions`, and `Combined Transactions`
               are displayed separately with an explicit double-counting warning.
             - **Renamed `Idle Capacity %` → `Low-Activity Interval %`:** Avoids implying vessel
-              capacity or empty seats; now broken down by daytime (`06–23`) vs overnight (`00–05`).
+              capacity or empty seats; default tightened to **1.0% of P99** and broken down by
+              daytime (`06–23`) vs overnight (`00–05`).
             - **Added bounded `Redemption Share` (`0–100%`) and `Net Ticket Balance` (`Sales − Redemptions`)**
               as standalone diagnostic indicators.
             - **Spike-aware insights & sensitivity:** CV, std, and peak strain hours are reported
-              both *with* and *without* suspected batch-sync bursts.
+              both *with* and *without* suspected balanced-burst anomalies.
             """
         )
 
         st.subheader("Critical Data Limitations & License Attribution")
         st.markdown(
-            """
+            f"""
             - **Activity ≠ Occupancy:** Contains aggregate ticket counts across Jack Layton Ferry
               Terminal — **no route**, **no vessel ID/capacity**, **no staffing**, and **no cost** fields.
             - **Do not claim** physical over-capacity, safety violations, or financial savings.
-            - **Missing slots:** `111,651` of `373,189` 15-min slots (`29.92%`) are absent
-              (`83.29%` overnight vs `12.13%` daytime); zero observed rows have both counts equal to 0.
+            - **Missing slots:** `{quality_report['missing_15min_slots']:,}` of
+              `{quality_report['expected_15min_slots']:,}` 15-min slots
+              (`{quality_report['missing_15min_pct']:.2f}%`) are absent
+              (`{miss_global['overnight_missing_pct']:.2f}%` overnight vs
+              `{miss_global['daytime_missing_pct']:.2f}%` daytime, classified by `interval_start`);
+              `{quality_report['both_zero_rows_observed']:,}` observed rows have both counts equal to 0.
             - **Data attribution:** *Contains information licensed under the
               [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).*
               Derived KPIs and visualizations are independent adaptations and do not imply endorsement

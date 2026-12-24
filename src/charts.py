@@ -51,6 +51,41 @@ def _empty_figure(title: str, message: str = "No data available for the current 
     return fig
 
 
+def _downsample_envelope_with_spikes(
+    df: pd.DataFrame,
+    max_buckets: int = 4000,
+) -> pd.DataFrame:
+    """Downsample via positional bucket min/max envelope plus ALL flagged burst/P99.5 rows."""
+    n = len(df)
+    if n <= max_buckets * 2:
+        return df
+
+    totals = df[COL_TOTAL].to_numpy(dtype="float64")
+    bucket_edges = np.linspace(0, n, num=max_buckets + 1, dtype=np.int64)
+    keep_idx: list[int] = [0, n - 1]
+    for i in range(max_buckets):
+        start = int(bucket_edges[i])
+        end = int(bucket_edges[i + 1])
+        if end <= start:
+            continue
+        seg = totals[start:end]
+        if np.isnan(seg).all():
+            continue
+        keep_idx.append(start + int(np.nanargmin(seg)))
+        keep_idx.append(start + int(np.nanargmax(seg)))
+
+    # Guarantee 100% retention of all batch-sync and P99.5 spike rows
+    for flag_col in (COL_IS_BATCH_SYNC, COL_IS_ANOMALY_P995):
+        if flag_col in df.columns:
+            flag_vals = df[flag_col].fillna(False).to_numpy(dtype=bool)
+            flagged_pos = np.flatnonzero(flag_vals)
+            if flagged_pos.size:
+                keep_idx.extend(flagged_pos.tolist())
+
+    unique_sorted = np.unique(np.asarray(keep_idx, dtype=np.int64))
+    return df.iloc[unique_sorted]
+
+
 def build_timeline_chart(
     agg_df: pd.DataFrame,
     granularity: str,
@@ -64,9 +99,11 @@ def build_timeline_chart(
     plot_df = agg_df
     ds_note = ""
     if granularity == "15-minute" and len(agg_df) > 10_000:
-        step = max(len(agg_df) // 10_000, 1)
-        plot_df = agg_df.iloc[::step]
-        ds_note = f" (every {step}th point shown)"
+        plot_df = _downsample_envelope_with_spikes(agg_df, max_buckets=4000)
+        ds_note = (
+            f" (min/max envelope + all flagged spikes; "
+            f"{len(plot_df):,} of {len(agg_df):,} pts)"
+        )
 
     fig = go.Figure()
     fig.add_trace(
@@ -129,9 +166,14 @@ def build_timeline_chart(
             annotation_position="top left",
         )
 
+    x_title = (
+        "Timestamp (Interval End)"
+        if granularity == "15-minute"
+        else "Timestamp (Interval Start)"
+    )
     fig.update_layout(
         title=f"Ticket Transaction Timeline — {granularity} Aggregation{ds_note}",
-        xaxis_title="Timestamp (Interval End)",
+        xaxis_title=x_title,
         yaxis_title="Transaction Count (Events, Not Unique Riders)",
         template="plotly_white",
         hovermode="x unified",
@@ -568,7 +610,7 @@ def build_distribution_chart(
             x=iqr_upper,
             line_dash="dot",
             line_color=AMBER_COLOR,
-            annotation_text=f"IQR fence ({iqr_upper:.0f})",
+            annotation_text=f"Filtered IQR fence ({iqr_upper:.0f})",
             annotation_position="top right",
         )
     if proxy_benchmark is not None and proxy_benchmark <= upper_clip:

@@ -236,6 +236,13 @@ def calculate_kpis(df: pd.DataFrame, proxy_benchmark: float) -> dict[str, Any]:
     }
 
 
+def _fmt_num(val: Any, spec: str) -> str:
+    """Safely format an optional numeric value, returning 'N/A' when None or NaN."""
+    if val is None or pd.isna(val):
+        return "N/A"
+    return format(val, spec)
+
+
 def generate_alerts(kpis: dict[str, Any]) -> list[dict[str, str]]:
     """Generate rule-based proxy threshold alerts with comma formatting."""
     if kpis["row_count"] == 0:
@@ -249,36 +256,39 @@ def generate_alerts(kpis: dict[str, Any]) -> list[dict[str, str]]:
 
     alerts: list[dict[str, str]] = []
 
-    if (kpis["high_load_pct"] or 0) >= 10.0:
+    if (kpis.get("high_load_pct") or 0) >= 10.0:
         alerts.append(
             {
                 "level": "warning",
                 "title": "Elevated High-Activity Share",
                 "message": (
-                    f"{kpis['high_load_pct']:.1f}% of selected 15-min intervals met or exceeded "
-                    "the high-activity threshold. Validate against actual vessel boarding logs."
+                    f"{_fmt_num(kpis.get('high_load_pct'), '.1f')}% of selected 15-min intervals "
+                    "met or exceeded the high-activity threshold. Validate against actual vessel "
+                    "boarding logs."
                 ),
             }
         )
 
-    if (kpis["peak_strain_hours"] or 0) >= 50.0:
+    if (kpis.get("peak_strain_hours") or 0) >= 50.0:
         alerts.append(
             {
                 "level": "warning",
                 "title": "Extended Cumulative Peak Strain (Proxy)",
                 "message": (
-                    f"{kpis['peak_strain_hours']:,.1f} cumulative hours "
-                    f"({kpis['peak_strain_intervals']:,} slots; "
-                    f"{kpis['peak_strain_excl_sync_hours']:,.1f} hrs excl. batch-sync bursts; "
-                    f"{kpis['peak_strain_runs_ge_30m']:,} contiguous runs ≥30 min)."
+                    f"{_fmt_num(kpis.get('peak_strain_hours'), ',.1f')} cumulative hours "
+                    f"({_fmt_num(kpis.get('peak_strain_intervals', 0), ',')} slots; "
+                    f"{_fmt_num(kpis.get('peak_strain_excl_sync_hours'), ',.1f')} hrs excl. "
+                    f"batch-sync bursts; "
+                    f"{_fmt_num(kpis.get('peak_strain_runs_ge_30m', 0), ',')} contiguous runs ≥30 min)."
                 ),
             }
         )
 
-    if (kpis["sustained_low_activity_pct"] or 0) >= 20.0:
+    if (kpis.get("sustained_low_activity_pct") or 0) >= 20.0:
+        day_pct = kpis.get("daytime_low_activity_pct")
         day_note = (
-            f" Daytime (06–23) low-activity share: **{kpis['daytime_low_activity_pct']:.1f}%**."
-            if kpis["daytime_low_activity_pct"] is not None
+            f" Daytime (06–23) low-activity share: **{_fmt_num(day_pct, '.1f')}%**."
+            if day_pct is not None and not pd.isna(day_pct)
             else ""
         )
         alerts.append(
@@ -286,33 +296,34 @@ def generate_alerts(kpis: dict[str, Any]) -> list[dict[str, str]]:
                 "level": "info",
                 "title": "Substantial Sustained Low-Activity Periods",
                 "message": (
-                    f"{kpis['sustained_low_activity_pct']:.1f}% of intervals belong to sustained "
-                    f"low-activity runs (≥1 hr below threshold).{day_note}"
+                    f"{_fmt_num(kpis.get('sustained_low_activity_pct'), '.1f')}% of intervals "
+                    f"belong to sustained low-activity runs (≥1 hr below threshold).{day_note}"
                 ),
             }
         )
 
-    if kpis["batch_sync_count"] > 0:
+    if (kpis.get("batch_sync_count") or 0) > 0:
         alerts.append(
             {
                 "level": "info",
                 "title": "Suspected Batch-Sync Spikes Flagged",
                 "message": (
-                    f"{kpis['batch_sync_count']:,} intervals are flagged as extreme spikes with "
-                    "nearly equal Sales and Redemptions (retained in data, never deleted)."
+                    f"{_fmt_num(kpis.get('batch_sync_count'), ',')} intervals are flagged as "
+                    "extreme spikes with nearly equal Sales and Redemptions (retained in data, "
+                    "never deleted)."
                 ),
             }
         )
 
-    if (kpis["operational_variability_cv"] or 0) >= 1.5:
+    if (kpis.get("operational_variability_cv") or 0) >= 1.5:
         alerts.append(
             {
                 "level": "info",
                 "title": "High Operational Variability",
                 "message": (
-                    f"CV = {kpis['operational_variability_cv']:.2f} "
-                    f"({kpis['operational_variability_cv_excl_spikes']:.2f} excl. batch-sync "
-                    f"bursts; QCD = {kpis['qcd_activity']:.2f})."
+                    f"CV = {_fmt_num(kpis.get('operational_variability_cv'), '.2f')} "
+                    f"({_fmt_num(kpis.get('operational_variability_cv_excl_spikes'), '.2f')} "
+                    f"excl. batch-sync bursts; QCD = {_fmt_num(kpis.get('qcd_activity'), '.2f')})."
                 ),
             }
         )
@@ -365,7 +376,7 @@ def generate_insights(df: pd.DataFrame, kpis: dict[str, Any]) -> list[str]:
         direction = "higher" if ratio >= 1 else "lower"
         insights.append(
             f"Weekend intervals average **{by_dt.loc['Weekend']:.1f}** combined transactions/slot "
-            f"vs **{by_dt.loc['Weekday']:.1f}** on weekdays (**{ratio:.2f}×**, {direction})."
+            f"vs **{by_dt.loc['Weekday']:.1f}** on weekdays (**{ratio:.2f}×** {direction})."
         )
 
     # 3. Top vs lowest season

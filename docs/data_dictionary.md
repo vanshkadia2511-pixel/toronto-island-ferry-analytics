@@ -23,20 +23,22 @@ Grain: One row per observed 15-minute interval **end** timestamp (aggregated acr
 
 | Column | Type | Unit | Formula / Derivation | Purpose & Caveats |
 |---|---|---|---|---|
+| `interval_start` | `datetime64[ns]` | Timestamp | `timestamp - 15 min` | Canonical slot start used for **all** calendar, filtering, aggregation, missingness, and completeness logic (prevents `00:00`/`06:00` shift) |
 | `total_activity` | `int32` | Events | `sales_count + redemption_count` | Combined Transaction Volume — **double-counts purchase + redemption events; NOT unique passengers** |
 | `net_ticket_balance` | `int32` | Events (signed) | `sales_count − redemption_count` | Positive = net sales surplus; negative = net redemption surplus |
 | `redemption_share` | `float32` | Ratio (`0.0–1.0`) | `redemption_count / total_activity` (`NaN` if `total_activity == 0`) | Bounded replacement for legacy unstable `RPR = Redemptions / (Sales + 1)` |
+| `redemption_pressure_ratio` | `float32` | Ratio (`≥0`) | `redemption_count / (sales_count + 1)` | **Restored standalone diagnostic feature** (`src/features.py`); strictly **excluded** from `activity_intensity_index` because it explodes when `sales_count == 0` |
 | `intensity_unclipped_pct` | `float32` | % | `(total_activity / proxy_benchmark) × 100` | Can exceed 100% on extreme intervals; kept for transparency |
 | `activity_intensity_index` | `float32` | Index (`0–100`) | `clip((total_activity / proxy_benchmark) × 100, 0, 100)` | Pure volume intensity proxy (no RPR distortion); **not vessel occupancy** |
-| `is_daytime` | `bool` | Flag | `hour >= 6` (`06:00–23:59`) | Separates daytime vs overnight (`00:00–05:59`) missingness and low-activity metrics |
+| `is_daytime` | `bool` | Flag | `hour >= 6` (`06:00–23:59` on `interval_start`) | Separates daytime vs overnight (`00:00–05:59`) missingness and low-activity metrics |
 | `time_band` | `str` | Label | `"Daytime (06–23)"` / `"Overnight (00–05)"` | Filter & reporting band |
-| `date` | `date` | Date | `timestamp.dt.date` | Daily grouping & Top 10 daily peaks |
-| `year` / `month` / `hour` | `int16`/`int8`/`int8` | Calendar int | Extracted from `timestamp` | Seasonal, hourly, and annual trend grouping |
-| `day_of_week` | `category` | Mon–Sun ordered | `timestamp.dt.day_name()` | Heatmap ordering |
-| `is_weekend` / `day_type` | `bool` / `str` | Flag / Label | `day_of_week >= 5` → `"Weekend"` else `"Weekday"` | Weekday vs weekend comparison |
-| `season` | `str` | Label | Dec–Feb Winter, Mar–May Spring, Jun–Aug Summer, Sep–Nov Fall | Seasonal comparison |
+| `date` | `date` | Date | `interval_start.dt.date` | Daily grouping, date filtering & Top 10 daily peaks |
+| `year` / `month` / `hour` | `int16`/`int8`/`int8` | Calendar int | Extracted from `interval_start` | Seasonal, hourly, and annual trend grouping |
+| `day_of_week` | `category` | Mon–Sun ordered | `interval_start.dt.day_name()` | Heatmap ordering |
+| `is_weekend` / `day_type` | `bool` / `str` | Flag / Label | `interval_start.dt.day_of_week >= 5` → `"Weekend"` else `"Weekday"` | Weekday vs weekend comparison |
+| `season` | `str` | Label | Dec–Feb Winter, Mar–May Spring, Jun–Aug Summer, Sep–Nov Fall | Seasonal comparison (from `interval_start` month) |
 | `period_type` | `str` | Label | Jun–Aug `"Summer (Jun–Aug)"` else `"Off-Season (Sep–May)"` | Peak vs off-season comparison |
-| `is_low_activity` | `bool` | Flag | `total_activity <= benchmark × (low_pct / 100)` (default `5%`) | Renamed from `is_idle`; does not measure empty seats |
+| `is_low_activity` | `bool` | Flag | `total_activity <= benchmark × (low_pct / 100)` (default **`1.0%`** ≈ `9.62` tx/15-min) | Renamed from `is_idle`; does not measure empty seats |
 | `is_sustained_low_activity` | `bool` | Flag | `is_low_activity` for ≥ `N` contiguous 15-min slots (default `4` = 1 hr) | Respects timestamp gaps (only truly consecutive 15-min slots count) |
 | `is_high_load` | `bool` | Flag | `total_activity >= benchmark × (high_pct / 100)` (default `75%`) | Proxy high-activity flag |
 | `is_strain` | `bool` | Flag | `total_activity >= benchmark × (strain_pct / 100)` (default `90%`) | Proxy peak-strain flag |
@@ -44,14 +46,14 @@ Grain: One row per observed 15-minute interval **end** timestamp (aggregated acr
 | `is_anomaly_iqr` | `bool` | Flag | Observed row & `total_activity > Q3 + 1.5 × IQR` | Retained, never deleted |
 | `is_anomaly_modz` | `bool` | Flag | Observed row & `0.6745 × (x − median) / MAD > 3.5` | Retained, never deleted |
 | `is_anomaly_p995` | `bool` | Flag | Observed row & `total_activity > P99.5` | Retained, never deleted |
-| `is_suspected_batch_sync` | `bool` | Flag | Observed row & `total_activity >= 2000` & `|sales − red| / total <= 0.05` | Heuristic flag for balanced upload bursts; retained, never deleted |
+| `is_suspected_batch_sync` | `bool` | Flag | Observed row & `total_activity >= 2000` & `\|sales − red\| / total <= 0.05` | Heuristic flag for balanced bursts (unverified hypothesis); retained, never deleted |
 
 ---
 
 ## 3. Deprecated / Removed Legacy Fields
 
-| Legacy Field | Reason Removed | Replacement |
+| Legacy Field | Reason Removed / Changed | Replacement |
 |---|---|---|
-| `redemption_pressure_ratio` (`Redemptions / (Sales + 1)`) | Unbounded tail (`max = 755`); exploded when `Sales = 0`, distorting composite scores | `redemption_share` (`0–100%`) + `net_ticket_balance` |
-| `operational_load_index` (`0.70×util + 0.30×RPR`) | `RPR` drove 87.3% of Winter's mean score despite minimal Winter volume | `activity_intensity_index` (pure clipped `0–100` volume intensity) |
+| `redemption_pressure_ratio` inside composite score | Unbounded tail (`max = 755`); exploded when `Sales = 0`, distorting composite scores | **Restored as standalone column**; scoring uses `activity_intensity_index`, balance uses `redemption_share` (`0–100%`) + `net_ticket_balance` |
+| `operational_load_index` (`0.70×util + 0.30×RPR`) | `RPR` drove 87.3% of Winter's mean score despite minimal Winter volume (pre-Phase-1 baseline audit) | `activity_intensity_index` (pure clipped `0–100` volume intensity) |
 | `is_idle` / `Idle Capacity %` | Implied physical vessel capacity / empty seats not present in the CSV | `is_low_activity` / `Low-Activity Interval %` |

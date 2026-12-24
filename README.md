@@ -7,8 +7,9 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Charts-Plotly-3F4F75?logo=plotly&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-10%2F10%20passing-brightgreen)
-![SQL](https://img.shields.io/badge/Cross--Check-DuckDB%2010%2F10%20exact-0EA5E9)
+![Tests](https://img.shields.io/badge/pytest-20%2F20%20passing-brightgreen)
+![SQL](https://img.shields.io/badge/Cross--Check-DuckDB%2048%2F48%20exact-0EA5E9)
+![Lint](https://img.shields.io/badge/ruff-0%20errors-brightgreen)
 ![License](https://img.shields.io/badge/Data-OGL%20Toronto-blue)
 
 [Overview](#-what-this-project-does) · [Architecture](#️-architecture--workflow) · [Screenshots](#-dashboard-preview) · [Key Findings](#-verified-key-findings) · [Quick Start](#-quick-start) · [Docs](#-documentation)
@@ -25,11 +26,11 @@
 
 | Capability | Details |
 |---|---|
-| **Non-destructive data auditing** | Sorts newest-first CSV chronologically, checks nulls/duplicates/gaps, splits missingness into **daytime (`12.13%`)** vs **overnight (`83.29%`)**, and **retains + flags** extreme spikes (zero silent deletions). |
-| **Interval-end boundary fix** | Uses `interval_start = timestamp - 15 min` for date, hour, weekday, season, and time-band assignment (prevents `00:00` and `06:00` misattribution). |
-| **Audited proxy KPIs** | Clipped **Activity Intensity Index (0–100)** (no `RPR` distortion), **Low-Activity Interval %** (default `≤1%` of P99 ≈ `9.6` tx/15-min), **Peak Strain Duration**, **Operational Variability (CV + QCD)**, plus standalone **`Redemption Share`** & **`Redemption Pressure Ratio`**. |
-| **Interactive Streamlit dashboard** | 5 tabs, 15 Plotly charts, opt-in zero-fill toggle, date/season/day-type/time-band filters, `15-min / Hourly / Daily` aggregation (with auto-downsampling on multi-year 15-min views), CSV export, and `@st.cache_data` caching (`~2.2s` warm rerun). |
-| **Dual validation (SQL + Stats)** | **DuckDB SQL** cross-checks (`10/10` exact matches vs Pandas) + **bootstrap 95% CIs & Cliff's delta** effect sizes on daily totals. |
+| **Non-destructive data auditing** | Sorts newest-first CSV chronologically, checks nulls/duplicates/invalid cells/gaps, splits missingness on `interval_start` into **daytime (`11.87%`)** vs **overnight (`84.07%`)**, and **retains + flags** extreme spikes (zero silent deletions). |
+| **Interval-end boundary unification** | Uses `interval_start = timestamp - 15 min` across calendar features, filtering, aggregation, rolling trends, Top-10 daily peaks, missingness, and year completeness (prevents `00:00` and `06:00` misattribution). |
+| **Audited proxy KPIs** | Clipped **Activity Intensity Index (0–100)** (no `RPR` distortion), **Low-Activity Interval %** (default `≤1.0%` of P99 ≈ `9.62` tx/15-min, fractional `0.5%` slider), **Peak Strain Duration**, **Operational Variability (CV + QCD)**, plus standalone **`Redemption Share`** & **`Redemption Pressure Ratio`**. |
+| **Interactive Streamlit dashboard** | 5 tabs, 15 Plotly charts, opt-in zero-fill toggle, empty-safe date/season/day-type/time-band filters, `15-min / Hourly / Daily` aggregation (min/max envelope downsampling preserving max `14,445` & `36/36` flagged bursts), lazy cached CSV export, and bounded `@st.cache_data` (`2.66s` Daily / `3.14s` 15-min warm rerun). |
+| **Dual validation (SQL + Stats)** | **DuckDB SQL** cross-checks (**`48/48` exact matches** vs Pandas: core 10, yearly 11, YoY 11, seasonal 4, day-type 2, Top-10 daily peaks 10) + **bootstrap 95% CIs & Cliff's delta** effect sizes on daily totals. |
 
 ---
 
@@ -41,7 +42,7 @@ flowchart LR
     B --> C["src/features.py<br/>interval_start + Proxy KPIs"]
     C --> D["src/kpis.py<br/>Metrics, Spike Sensitivity, Alerts"]
     D --> E["src/charts.py + app.py<br/>Cached 5-Tab Streamlit UI"]
-    A --> F["sql/analysis_queries.sql<br/>DuckDB 10/10 Cross-Check"]
+    A --> F["sql/analysis_queries.sql<br/>DuckDB 48/48 Cross-Check"]
     C --> G["scripts/statistical_analysis.py<br/>Bootstrap CIs + Cliff's Delta"]
 ```
 
@@ -67,12 +68,13 @@ flowchart LR
 |---|---|---|
 | Observed rows / Date span | `261,538` / `2015-05-01` – `2025-12-21` | `0` nulls, `0` dupes, `0` negatives |
 | Sales / Redemptions / Combined | `12,972,051` / `12,785,293` / `25,757,344` | Daily Pearson `r = 0.9810`, Spearman `ρ = 0.9738` |
-| Missing 15-min slots | `111,651` (`29.92%`) | `69.59%` overnight (`83.29%` rate) vs `12.13%` daytime |
-| **Summer vs Off-Season** *(daily)* | `16,148` vs `3,281` tx/day (**`4.92×`**) | Cliff's delta = **`0.756` (large)**; 95% CI ratio `[4.59, 5.26]` |
-| **Weekend vs Weekday** *(daily)* | `9,704` vs `5,409` tx/day (**`1.79×`**) | Cliff's delta = **`0.124` (negligible)** — driven by peak summer skew |
-| **Hourly mean vs median peak** | Mean `12:00` (`194.8`) vs Median `14:00` (`65.0`) | Strong right-skewness (`skewness = 8.40`) |
+| Missing 15-min slots | `111,651` (`29.92%`) | `70.24%` overnight (`84.07%` rate) vs `11.87%` daytime (`interval_start`) |
+| **Summer vs Off-Season** *(per slot / daily)* | `206.27` vs `51.64` (**`3.99×`** / slot) · `16,148` vs `3,281` tx/day (**`4.92×`** / day) | Cliff's delta = **`0.756` (large)**; 95% CI daily ratio `[4.593, 5.263]` |
+| **Weekend vs Weekday** *(per slot / daily)* | `144.05` vs `80.29` / slot · `9,704` vs `5,409` tx/day (**`1.79×`**) | Cliff's delta = **`0.124` (negligible)** — driven by peak summer skew |
+| **Hourly mean vs median peak** | Mean `11:00` (`195.00`) vs Median `15:00` (`65.00`) | Strong right-skewness (`skewness = 8.40`); lowest mean `04:00` (`5.11`) |
+| **Low-Activity Interval %** (`≤1%` P99) | `29.86%` observed (`26.67%` daytime / `82.77%` overnight) | Zero-filled sensitivity: `50.84%` (`35.38%` daytime / `97.25%` overnight) |
 | **Spike sensitivity** (`36` flagged) | CV **`2.033` → `1.913`** excl. bursts | `P99` barely moves (`961.63` → `957.99`); *balanced bursts are unverified hypotheses* |
-| **DuckDB SQL cross-check** | **`10 / 10` exact matches** | Zero mismatches vs Pandas ([`docs/sql_validation_results.json`](docs/sql_validation_results.json)) |
+| **DuckDB SQL cross-check** | **`48 / 48` exact matches** | Zero mismatches vs Pandas ([`docs/sql_validation_results.json`](docs/sql_validation_results.json)) |
 
 ---
 
@@ -88,8 +90,8 @@ python -m venv .venv
 # 2. Install dependencies (pinned tested ranges)
 python -m pip install -r requirements.txt
 
-# 3. Verify tests & linting
-ruff check --select F,B src tests scripts app.py
+# 3. Verify tests & full linting
+ruff check src tests scripts app.py
 pytest -v
 
 # 4. Run dashboard locally
@@ -128,7 +130,7 @@ python scripts\validate_with_sql.py     # DuckDB SQL cross-check (requires optio
 │   ├── statistical_analysis.py     # Daily bootstrap CIs & Cliff's delta
 │   └── capture_screenshots.py      # Headless Chrome CDP screenshot utility
 ├── tests/
-│   └── test_ferry_analytics.py     # 10 unit, boundary, regression & chart smoke tests
+│   └── test_ferry_analytics.py     # 17 unit, boundary, regression & chart smoke tests
 └── docs/
     ├── data_dictionary.md          # Raw, engineered & deprecated column reference
     ├── project_report.md           # Full technical report & References

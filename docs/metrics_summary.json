@@ -1,8 +1,11 @@
 {
   "data_quality": {
-    "source_file": "D:\\anti_backup\\PROJECT2\\data\\Toronto_Island_Ferry_Tickets.csv",
+    "source_file": "data/Toronto_Island_Ferry_Tickets.csv",
     "raw_row_count": 261538,
     "loaded_row_count": 261538,
+    "invalid_rows_excluded": 0,
+    "invalid_redemptions": 0,
+    "invalid_sales": 0,
     "fill_missing_zeros": false,
     "null_counts": {
       "_id": 0,
@@ -30,15 +33,15 @@
       "missing_total": 111651,
       "missing_total_pct": 29.92,
       "daytime_expected": 279901,
-      "daytime_observed": 245946,
-      "daytime_missing": 33955,
-      "daytime_missing_pct": 12.13,
+      "daytime_observed": 246676,
+      "daytime_missing": 33225,
+      "daytime_missing_pct": 11.87,
       "overnight_expected": 93288,
-      "overnight_observed": 15592,
-      "overnight_missing": 77696,
-      "overnight_missing_pct": 83.29,
-      "overnight_share_of_missing_pct": 69.59,
-      "daytime_share_of_missing_pct": 30.41
+      "overnight_observed": 14862,
+      "overnight_missing": 78426,
+      "overnight_missing_pct": 84.07,
+      "overnight_share_of_missing_pct": 70.24,
+      "daytime_share_of_missing_pct": 29.76
     },
     "gap_event_count": 25275,
     "max_gap_hours": 72.0,
@@ -65,7 +68,7 @@
       "observed_slots": 14995,
       "expected_slots": 35040,
       "coverage_pct": 42.79,
-      "daytime_coverage_pct": 55.41,
+      "daytime_coverage_pct": 55.51,
       "is_partial_year": true,
       "note": "Partial year (starts May 1, 2015)"
     },
@@ -74,7 +77,7 @@
       "observed_slots": 23240,
       "expected_slots": 35136,
       "coverage_pct": 66.14,
-      "daytime_coverage_pct": 83.83,
+      "daytime_coverage_pct": 84.13,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -83,7 +86,7 @@
       "observed_slots": 22101,
       "expected_slots": 35040,
       "coverage_pct": 63.07,
-      "daytime_coverage_pct": 81.82,
+      "daytime_coverage_pct": 81.98,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -92,7 +95,7 @@
       "observed_slots": 24665,
       "expected_slots": 35040,
       "coverage_pct": 70.39,
-      "daytime_coverage_pct": 89.43,
+      "daytime_coverage_pct": 89.7,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -101,7 +104,7 @@
       "observed_slots": 24670,
       "expected_slots": 35040,
       "coverage_pct": 70.41,
-      "daytime_coverage_pct": 90.0,
+      "daytime_coverage_pct": 90.29,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -110,7 +113,7 @@
       "observed_slots": 22741,
       "expected_slots": 35136,
       "coverage_pct": 64.72,
-      "daytime_coverage_pct": 81.13,
+      "daytime_coverage_pct": 81.34,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -119,7 +122,7 @@
       "observed_slots": 25231,
       "expected_slots": 35040,
       "coverage_pct": 72.01,
-      "daytime_coverage_pct": 87.41,
+      "daytime_coverage_pct": 87.79,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -128,7 +131,7 @@
       "observed_slots": 25733,
       "expected_slots": 35040,
       "coverage_pct": 73.44,
-      "daytime_coverage_pct": 90.51,
+      "daytime_coverage_pct": 90.79,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -137,7 +140,7 @@
       "observed_slots": 26295,
       "expected_slots": 35040,
       "coverage_pct": 75.04,
-      "daytime_coverage_pct": 93.1,
+      "daytime_coverage_pct": 93.41,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -146,7 +149,7 @@
       "observed_slots": 26261,
       "expected_slots": 35136,
       "coverage_pct": 74.74,
-      "daytime_coverage_pct": 92.68,
+      "daytime_coverage_pct": 92.95,
       "is_partial_year": false,
       "note": "Full calendar year"
     },
@@ -155,7 +158,7 @@
       "observed_slots": 25606,
       "expected_slots": 35040,
       "coverage_pct": 73.08,
-      "daytime_coverage_pct": 89.83,
+      "daytime_coverage_pct": 90.05,
       "is_partial_year": true,
       "note": "Partial year (ends Dec 21, 2025)"
     }
@@ -281,9 +284,9 @@
   },
   "rolling_trends_summary": {
     "daily_count": 3882,
-    "max_7d_rolling_mean": 31600.0,
+    "max_7d_rolling_mean": 31595.86,
     "max_7d_rolling_date": "2016-08-07",
-    "max_30d_rolling_mean": 26589.9,
+    "max_30d_rolling_mean": 26589.63,
     "max_30d_rolling_date": "2016-08-07"
   },
   "by_season": {
@@ -580,20 +583,20 @@
     {
       "date": "2016-08-01",
       "day_of_week": "Monday",
-      "sales_count": 25585,
+      "sales_count": 25568,
       "redemption_count": 23928,
-      "total_activity": 49513,
-      "net_ticket_balance": 1657,
+      "total_activity": 49496,
+      "net_ticket_balance": 1640,
       "intervals": 88,
       "has_batch_sync": false
     },
     {
       "date": "2018-07-01",
       "day_of_week": "Sunday",
-      "sales_count": 23729,
+      "sales_count": 23675,
       "redemption_count": 25748,
-      "total_activity": 49477,
-      "net_ticket_balance": -2019,
+      "total_activity": 49423,
+      "net_ticket_balance": -2073,
       "intervals": 92,
       "has_batch_sync": false
     },
@@ -610,70 +613,70 @@
     {
       "date": "2025-07-12",
       "day_of_week": "Saturday",
-      "sales_count": 22500,
+      "sales_count": 22474,
       "redemption_count": 24341,
-      "total_activity": 46841,
-      "net_ticket_balance": -1841,
+      "total_activity": 46815,
+      "net_ticket_balance": -1867,
       "intervals": 90,
       "has_batch_sync": false
     },
     {
       "date": "2018-08-05",
       "day_of_week": "Sunday",
-      "sales_count": 22634,
+      "sales_count": 22571,
       "redemption_count": 23399,
-      "total_activity": 46033,
-      "net_ticket_balance": -765,
+      "total_activity": 45970,
+      "net_ticket_balance": -828,
       "intervals": 86,
       "has_batch_sync": false
     },
     {
       "date": "2016-07-16",
       "day_of_week": "Saturday",
-      "sales_count": 23181,
+      "sales_count": 23164,
       "redemption_count": 22690,
-      "total_activity": 45871,
-      "net_ticket_balance": 491,
+      "total_activity": 45854,
+      "net_ticket_balance": 474,
       "intervals": 88,
       "has_batch_sync": false
     },
     {
       "date": "2016-06-18",
       "day_of_week": "Saturday",
-      "sales_count": 21844,
+      "sales_count": 21818,
       "redemption_count": 23584,
-      "total_activity": 45428,
-      "net_ticket_balance": -1740,
+      "total_activity": 45402,
+      "net_ticket_balance": -1766,
       "intervals": 90,
       "has_batch_sync": false
     },
     {
       "date": "2018-08-11",
       "day_of_week": "Saturday",
-      "sales_count": 21792,
+      "sales_count": 21778,
       "redemption_count": 23260,
-      "total_activity": 45052,
-      "net_ticket_balance": -1468,
+      "total_activity": 45038,
+      "net_ticket_balance": -1482,
       "intervals": 85,
       "has_batch_sync": false
     },
     {
       "date": "2016-07-17",
       "day_of_week": "Sunday",
-      "sales_count": 20661,
+      "sales_count": 20647,
       "redemption_count": 22694,
-      "total_activity": 43355,
-      "net_ticket_balance": -2033,
+      "total_activity": 43341,
+      "net_ticket_balance": -2047,
       "intervals": 83,
       "has_batch_sync": false
     },
     {
       "date": "2022-07-16",
       "day_of_week": "Saturday",
-      "sales_count": 20498,
+      "sales_count": 20462,
       "redemption_count": 22798,
-      "total_activity": 43296,
-      "net_ticket_balance": -2300,
+      "total_activity": 43260,
+      "net_ticket_balance": -2336,
       "intervals": 92,
       "has_batch_sync": false
     }

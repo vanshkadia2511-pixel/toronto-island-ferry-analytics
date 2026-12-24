@@ -132,11 +132,15 @@ GROUP BY service_date
 ORDER BY combined_sum DESC
 LIMIT 10;
 
--- 6. Low-activity sensitivity sweep across candidate thresholds
+-- 6. Low-activity sensitivity sweep across candidate thresholds (dynamic P99 CTE)
+WITH bench AS (
+    SELECT PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY total_activity) AS p99
+    FROM ferry_base
+)
 SELECT
     ROUND(SUM(CASE WHEN total_activity <= 5 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_5,
-    ROUND(SUM(CASE WHEN total_activity <= 9.6163 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_1pct_p99,
+    ROUND(SUM(CASE WHEN total_activity <= 0.01 * bench.p99 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_1pct_p99,
     ROUND(SUM(CASE WHEN total_activity <= 10 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_10,
     ROUND(SUM(CASE WHEN total_activity <= 24 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_24_median,
-    ROUND(SUM(CASE WHEN total_activity <= 48.0815 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_5pct_p99
-FROM ferry_base;
+    ROUND(SUM(CASE WHEN total_activity <= 0.05 * bench.p99 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_5pct_p99
+FROM ferry_base, bench;

@@ -2,7 +2,7 @@
 
 **Project Report (Updated After Phases 1–3 Analytical Audit)**  
 Jack Layton Ferry Terminal, Toronto (Centre Island · Hanlan's Point · Ward's Island)  
-*Every numeric figure below is generated directly from [`docs/metrics_summary.json`](metrics_summary.json) by `scripts/generate_metrics.py`.*
+*Numeric figures below are generated from [`docs/metrics_summary.json`](metrics_summary.json) (`scripts/generate_metrics.py`), [`docs/sql_validation_results.json`](sql_validation_results.json) (`scripts/validate_with_sql.py`), and [`docs/statistical_analysis.json`](statistical_analysis.json) (`scripts/statistical_analysis.py`). The single historical reference to Winter's legacy RPR share (`87.3%`) comes from the pre-Phase-1 baseline audit prior to refactoring `activity_intensity_index`.*
 
 ---
 
@@ -36,14 +36,14 @@ Source: `data/Toronto_Island_Ferry_Tickets.csv` (see [`data_dictionary.md`](data
 | Combined Transactions (`Sales + Redemptions`) | **25,757,344** *(events, NOT unique riders)* |
 | Net Ticket Balance (`Sales − Redemptions`) | **+186,758** (Redemption Share: **49.64%**) |
 
-### Daytime vs Overnight Missingness Decomposition
+### Daytime vs Overnight Missingness Decomposition (`interval_start`)
 | Time Band | Observed | Expected | Missing | Missing Rate | Share of All Missing |
 |---|---:|---:|---:|---:|---:|
-| **Daytime (06:00–23:59)** | 245,946 | 279,901 | 33,955 | **12.13%** | 30.41% |
-| **Overnight (00:00–05:59)** | 15,592 | 93,288 | 77,696 | **83.29%** | 69.59% |
+| **Daytime (06:00–23:59)** | 246,676 | 279,901 | 33,225 | **11.87%** | 29.76% |
+| **Overnight (00:00–05:59)** | 14,862 | 93,288 | 78,426 | **84.07%** | 70.24% |
 | **Full Timeline** | 261,538 | 373,189 | 111,651 | **29.92%** | 100.00% |
 
-Nearly **70%** of absent slots occur overnight (`00:00–05:59`), consistent with expected reduced/closed terminal hours rather than uniform random loss. Gap events (> 15 min): **25,275**; longest gap: **72.0 hours** (`2015-05-01 16:00` → `2015-05-04 16:00`).
+Over **70%** of absent slots occur overnight (`00:00–05:59`), consistent with expected reduced/closed terminal hours rather than uniform random loss. Gap events (> 15 min): **25,275**; longest gap: **72.0 hours** (`2015-05-01 16:00` → `2015-05-04 16:00`).
 
 ### Non-Destructive Anomaly Flags (All Rows Retained)
 - IQR upper fence (`Q1 = 7.0`, `Q3 = 88.0`, fence `209.5`): **35,057** intervals.
@@ -73,61 +73,62 @@ Excluding the 36 flagged bursts reduces `std` by **13.13** (`-6.6%`) and `CV` by
 - **Zero-filled sensitivity (`n = 373,189`):** Pearson `r = 0.9234`, Spearman `ρ = 0.8640`.
 This strong co-movement confirms that summing `Sales + Redemptions` double-counts the ticket lifecycle rather than representing independent riders.
 
-### Seasonality (with Corrected Activity Intensity Index)
+### Seasonality (with Corrected Activity Intensity Index, `interval_start`)
 | Season | Slots | Sales | Redemptions | Combined | Net (S−R) | Red. Share | Mean/Slot | Median/Slot | Mean Index (0–100) | Sales=0 % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Winter | 53,079 | 438,480 | 513,179 | 951,659 | −74,699 | 53.92% | 17.93 | 10.0 | **1.85** | 17.73% |
-| Spring | 60,940 | 1,693,899 | 1,664,773 | 3,358,672 | +29,126 | 49.57% | 55.11 | 19.0 | **5.68** | 9.42% |
-| Summer | 79,220 | 8,341,015 | 8,000,961 | 16,341,976 | +340,054 | 48.96% | 206.29 | 88.0 | **20.76** | 1.38% |
-| Fall | 68,299 | 2,498,657 | 2,606,380 | 5,105,037 | −107,723 | 51.06% | 74.75 | 26.0 | **7.63** | 6.30% |
+| Winter | 53,078 | 438,478 | 513,179 | 951,657 | −74,701 | 53.92% | 17.93 | 10.0 | **1.85** | 17.73% |
+| Spring | 60,946 | 1,693,967 | 1,664,773 | 3,358,740 | +29,194 | 49.57% | 55.11 | 19.0 | **5.67** | 9.42% |
+| Summer | 79,225 | 8,341,136 | 8,000,961 | 16,342,097 | +340,175 | 48.96% | 206.27 | 88.0 | **20.76** | 1.38% |
+| Fall | 68,289 | 2,498,470 | 2,606,380 | 5,104,850 | −107,910 | 51.06% | 74.75 | 26.0 | **7.63** | 6.31% |
 
-### Summer vs Off-Season & Weekday vs Weekend
-- **Summer (Jun–Aug):** `206.29` mean / `88.0` median / index `20.76` (`16,341,976` combined = **63.4%** of total).
-- **Off-Season (Sep–May):** `51.64` mean / `17.0` median / index `5.29` (`9,415,368` combined). Summer averages **3.99×** higher per slot.
-- **Weekend:** `143.94` mean / `30.0` median / index `14.39` (`10,755,122` combined).
-- **Weekday:** `80.30` mean / `23.0` median / index `8.22` (`15,002,222` combined). Weekends average **1.79×** higher per slot.
+### Summer vs Off-Season & Weekday vs Weekend (Per-Slot vs Per-Day Units)
+- **Summer (Jun–Aug):** `206.27` mean / `88.0` median / index `20.76` (`16,342,097` combined = **63.4%** of total).
+- **Off-Season (Sep–May):** `51.64` mean / `17.0` median / index `5.29` (`9,415,247` combined).
+- **Ratio unit distinction:** Summer averages **`3.99×`** Off-Season **per observed 15-min slot** (`206.27 / 51.64`), versus **`4.92×`** **per service day** (`16,148.32 / 3,280.57` tx/day; bootstrap 95% CI `[4.593, 5.263]`, Cliff's delta **`0.756`**, *large*). The higher daily ratio occurs because Summer service days record more active 15-min intervals than Off-Season days.
+- **Weekend:** `144.05` mean / `30.0` median / index `14.40` (`10,752,569` combined). Daily mean `9,704.48` tx/day.
+- **Weekday:** `80.29` mean / `23.0` median / index `8.22` (`15,004,775` combined). Daily mean `5,409.08` tx/day. Weekends average **`1.79×`** weekdays both **per slot** and **per service day** (daily Cliff's delta **`0.124`**, *negligible* due to strong seasonal right-skew).
 
-### Hourly Profile: Mean vs Median vs P90
-- **Peak mean hour:** **`12:00`** (`mean = 194.76`, `median = 57.0`, `P90 = 618.0`, index `19.41`).
-- **Peak median hour:** **`14:00`** (`mean = 187.78`, `median = 65.0`, `P90 = 549.0`, index `18.84`).
-- **Lowest mean hour:** **`05:00`** (`mean = 4.72`, `median = 2.0`, `P90 = 7.0`, index `0.49`).
+### Hourly Profile: Mean vs Median vs P90 (`interval_start`)
+- **Peak mean hour:** **`11:00`** (`mean = 195.00`, `median = 54.0`, `P90 = 640.0`, index `19.57`).
+- **Peak median hour:** **`15:00`** (`mean = 159.14`, `median = 65.0`, `P90 = 437.0`, index `16.30`).
+- **Lowest mean hour:** **`04:00`** (`mean = 5.11`, `median = 2.0`, `P90 = 6.0`, index `0.53`).
 
-### Rolling Daily Trends
-- Highest 7-day rolling mean: **`31,600.0` tx/day** ending **`2016-08-07`**.
-- Highest 30-day rolling mean: **`26,589.9` tx/day** ending **`2016-08-07`**.
+### Rolling Daily Trends (`interval_start`)
+- Highest 7-day rolling mean: **`31,595.86` tx/day** ending **`2016-08-07`**.
+- Highest 30-day rolling mean: **`26,589.63` tx/day** ending **`2016-08-07`**.
 
-### Annual Completeness, YoY % Change & Net Ticket Balance
+### Annual Completeness, YoY % Change & Net Ticket Balance (`interval_start`)
 | Year | Observed | Coverage % | Daytime Cov % | Combined | YoY % | Net (S−R) | Mean/Slot | Note |
 |---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 2015 | 14,995 | 42.79% | 55.41% | 2,168,327 | — | +210,913 | 144.60 | Partial (May 1) |
-| 2016 | 23,240 | 66.14% | 83.83% | 2,944,207 | +35.78% | +92,649 | 126.69 | Full |
-| 2017 | 22,101 | 63.07% | 81.82% | 1,381,207 | −53.09% | −16,515 | 62.50 | Full (sharp drop) |
-| 2018 | 24,665 | 70.39% | 89.43% | 2,957,149 | +114.10% | −29,971 | 119.89 | Full |
-| 2019 | 24,670 | 70.41% | 90.00% | 2,528,230 | −14.50% | −28,780 | 102.48 | Full |
-| 2020 | 22,741 | 64.72% | 81.13% | 741,152 | −70.68% | −7,940 | 32.59 | Full (sharp drop) |
-| 2021 | 25,231 | 72.01% | 87.41% | 1,555,408 | +109.86% | +9,328 | 61.65 | Full |
-| 2022 | 25,733 | 73.44% | 90.51% | 2,696,437 | +73.36% | −3,119 | 104.79 | Full |
-| 2023 | 26,295 | 75.04% | 93.10% | 2,994,356 | +11.05% | −11,410 | 113.88 | Full |
-| 2024 | 26,261 | 74.74% | 92.68% | 2,763,921 | −7.70% | −16,795 | 105.25 | Full |
-| 2025 | 25,606 | 73.08% | 89.83% | 3,026,950 | +9.52% | −11,602 | 118.21 | Partial (Dec 21) |
+| 2015 | 14,995 | 42.79% | 55.51% | 2,168,327 | — | +210,913 | 144.60 | Partial (May 1) |
+| 2016 | 23,240 | 66.14% | 84.13% | 2,944,207 | +35.78% | +92,649 | 126.69 | Full |
+| 2017 | 22,101 | 63.07% | 81.98% | 1,381,207 | −53.09% | −16,515 | 62.50 | Full (sharp drop) |
+| 2018 | 24,665 | 70.39% | 89.70% | 2,957,149 | +114.10% | −29,971 | 119.89 | Full |
+| 2019 | 24,670 | 70.41% | 90.29% | 2,528,230 | −14.50% | −28,780 | 102.48 | Full |
+| 2020 | 22,741 | 64.72% | 81.34% | 741,152 | −70.68% | −7,940 | 32.59 | Full (sharp drop) |
+| 2021 | 25,231 | 72.01% | 87.79% | 1,555,408 | +109.86% | +9,328 | 61.65 | Full |
+| 2022 | 25,733 | 73.44% | 90.79% | 2,696,437 | +73.36% | −3,119 | 104.79 | Full |
+| 2023 | 26,295 | 75.04% | 93.41% | 2,994,356 | +11.05% | −11,410 | 113.88 | Full |
+| 2024 | 26,261 | 74.74% | 92.95% | 2,763,921 | −7.70% | −16,795 | 105.25 | Full |
+| 2025 | 25,606 | 73.08% | 90.05% | 3,026,950 | +9.52% | −11,602 | 118.21 | Partial (Dec 21) |
 
 *(Note: 2015–2016 show large positive Net Ticket Balances, shifting to negative balances in 2017–2025 except 2021. Causes of the 2017/2020 volume drops and the post-2016 balance shift cannot be confirmed from this CSV alone without external operational logs.)*
 
-### Top 10 Daily Combined Transaction Peaks
+### Top 10 Daily Combined Transaction Peaks (`interval_start`, Verified 10/10 vs DuckDB)
 | Date | Day | Sales | Redemptions | Combined | Net (S−R) | Slots | Batch-Sync Flag |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| 2016-08-01 | Monday | 25,585 | 23,928 | 49,513 | +1,657 | 88 | No |
-| 2018-07-01 | Sunday | 23,729 | 25,748 | 49,477 | −2,019 | 92 | No |
+| 2016-08-01 | Monday | 25,568 | 23,928 | 49,496 | +1,640 | 88 | No |
+| 2018-07-01 | Sunday | 23,675 | 25,748 | 49,423 | −2,073 | 92 | No |
 | 2015-07-18 | Saturday | 23,354 | 23,889 | 47,243 | −535 | 66 | No |
-| 2025-07-12 | Saturday | 22,500 | 24,341 | 46,841 | −1,841 | 90 | No |
-| 2018-08-05 | Sunday | 22,634 | 23,399 | 46,033 | −765 | 86 | No |
-| 2016-07-16 | Saturday | 23,181 | 22,690 | 45,871 | +491 | 88 | No |
-| 2016-06-18 | Saturday | 21,844 | 23,584 | 45,428 | −1,740 | 90 | No |
-| 2018-08-11 | Saturday | 21,792 | 23,260 | 45,052 | −1,468 | 85 | No |
-| 2016-07-17 | Sunday | 20,661 | 22,694 | 43,355 | −2,033 | 83 | No |
-| 2022-07-16 | Saturday | 20,498 | 22,798 | 43,296 | −2,300 | 92 | No |
+| 2025-07-12 | Saturday | 22,474 | 24,341 | 46,815 | −1,867 | 90 | No |
+| 2018-08-05 | Sunday | 22,571 | 23,399 | 45,970 | −828 | 86 | No |
+| 2016-07-16 | Saturday | 23,164 | 22,690 | 45,854 | +474 | 88 | No |
+| 2016-06-18 | Saturday | 21,818 | 23,584 | 45,402 | −1,766 | 90 | No |
+| 2018-08-11 | Saturday | 21,778 | 23,260 | 45,038 | −1,482 | 85 | No |
+| 2016-07-17 | Sunday | 20,647 | 22,694 | 43,341 | −2,047 | 83 | No |
+| 2022-07-16 | Saturday | 20,462 | 22,798 | 43,260 | −2,336 | 92 | No |
 
-All 10 highest-volume days occur in June–August and contain **zero** flagged batch-sync bursts.
+All 10 highest-volume days occur in June–August and contain **zero** flagged balanced-burst intervals.
 
 ## 6. Methodology & Phase 1 KPI Corrections
 1. **Removed unstable `RPR = Redemptions / (Sales + 1)`** from congestion/load calculations. Previously, `Sales = 0` intervals (`7.86%` of rows) drove **87.3%** of Winter's composite score.
@@ -141,8 +142,8 @@ All 10 highest-volume days occur in June–August and contain **zero** flagged b
 |---|---:|---:|
 | Activity Intensity Index (clipped mean / median / P90) | **9.98** / 2.50 / 29.95 | 6.99 / 0.94 / 20.17 |
 | Intervals > P99 Benchmark | **1.00%** | 0.70% |
-| Low-Activity Interval % (≤5% P99; all / daytime / overnight) | **64.69%** / 62.54% / 98.67% | 75.26% / 67.09% / 99.78% |
-| Sustained Low-Activity % (≥1 hr) | **48.48%** | 71.43% |
+| Low-Activity Interval % (≤1% P99 ≈ `9.62` tx; all / daytime / overnight) | **29.86%** / 26.67% / 82.77% | 50.84% / 35.38% / 97.25% |
+| Sustained Low-Activity % (≥1 hr) | **6.29%** | 38.79% |
 | Peak Strain Duration (all / excl. batch-sync / runs ≥30m) | **925.5 hrs** / 916.5 hrs / **389 runs** | 925.5 hrs / 916.5 hrs / 389 runs |
 | Operational Variability CV (all / excl. batch-sync) | **2.033** / **1.913** | 2.514 / 2.377 |
 | Robust Dispersion (IQR / QCD) | **81.0** / **0.853** | 48.0 / 1.000 |
@@ -150,7 +151,7 @@ All 10 highest-volume days occur in June–August and contain **zero** flagged b
 
 ## 8. Architecture & Performance
 - `src/config.py`, `src/data_loader.py`, `src/features.py`, `src/kpis.py`, `src/charts.py`, orchestrated by `app.py`.
-- Uses compact `int32`/`float32` dtypes, downsampled scatter plots (retaining 100% of flagged spikes), and `@st.cache_data` on both raw loading and `engineer_features()` for responsive 8 GB RAM and Streamlit Cloud execution.
+- Uses compact `int32`/`float32` dtypes, min/max envelope downsampling on 15-min timelines (preserving global max `14,445` and **36/36** flagged bursts), bounded `@st.cache_data(max_entries=...)` caching, and lazy cached CSV export bytes (`st.download_button` callable) for lean 8 GB RAM and Streamlit Cloud execution.
 - Automated CI workflow added at `.github/workflows/ci.yml` (`ruff` + `pytest`).
 
 ## 9. Screenshots
@@ -162,10 +163,10 @@ All 10 highest-volume days occur in June–August and contain **zero** flagged b
 - **Methodology & Limits:** ![Methodology and Limits](screenshots/05_methodology_limits.png)
 
 ## 10. Testing & Verification
-Expanded test suite in `tests/test_ferry_analytics.py` covers: zero-sales regression protection, Activity Intensity clipping & sustained low-activity runs, separated KPI streams, daytime/overnight missingness decomposition, empty/invalid filters, spike sensitivity & spike-aware alerts/insights, rolling/YoY/yearly/completeness/top-day helpers, opt-in zero filling, and smoke tests for all 15 Plotly chart builders. Final verification output is reported in the handoff summary.
+Expanded test suite in `tests/test_ferry_analytics.py` (**20/20 passing**) covers: zero-sales regression protection, `interval_start` boundary assignment (including midnight rollover in `aggregate_data`, `compute_top_daily_peaks`, `compute_rolling_daily_trends`, `filter_data`, `compute_missingness_breakdown`, and duplicate-timestamp `compute_year_completeness`), invalid `NaN`/`NaT`/`inf`/`-inf`/empty CSV handling without warnings, 15-min envelope downsampling preserving max `14,445`, `36/36` flagged bursts, same-bucket `NaN` + peak retention, and nullable flag columns, `generate_alerts` `None`-safety, lazy CSV export bytes parity with `aggregate_data()`, spike sensitivity, and smoke tests for all 15 Plotly chart builders. DuckDB SQL reconciliation (`scripts/validate_with_sql.py`) verifies **48/48 exact matches** (10 core, 11 yearly, 11 YoY, 4 seasonal, 2 day-type, 10 Top-10 daily peaks) and `ruff check src tests scripts app.py` passes cleanly.
 
 ## 11. Findings & Actionable Recommendations
-1. **Summer concentration & weekend uplift:** Summer drives **63.4%** of transactions (`3.99×` Off-Season per slot); weekends average **1.79×** weekdays. *Action:* Cross-reference Summer weekend midday windows (`11:00–14:00`) with actual dock/vessel logs.
+1. **Summer concentration & weekend uplift:** Summer drives **63.4%** of transactions (`3.99×` Off-Season per slot; `4.92×` per service day); weekends average **1.79×** weekdays. *Action:* Cross-reference Summer weekend midday windows (`11:00–15:00`) with actual dock/vessel logs.
 2. **Audit upstream data feeds:** Verify the `36` symmetric batch-sync bursts (`2023-08-15 20:15` peaking at `14,445`), the top sales-only spikes (`2015-05-19 16:30`: `3,017 S / 0 R`), and the post-2016 shift in Net Ticket Balance.
 3. **Integrate operational telemetry:** Pair ticket counts with route-level boarding counts, vessel capacities, departure schedules, staffing rosters, and weather to replace activity proxies with true occupancy KPIs (e.g., TCQSM Passenger Load Factor).
 

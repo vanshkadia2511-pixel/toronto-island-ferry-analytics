@@ -61,6 +61,41 @@ def compute_proxy_benchmark(
     return max(bench, 1.0)
 
 
+def _get_interval_start(df: pd.DataFrame) -> pd.Series:
+    """Return `interval_start` series, computing `timestamp - 15 min` if absent."""
+    if COL_INTERVAL_START in df.columns:
+        return pd.to_datetime(df[COL_INTERVAL_START], format="mixed", errors="coerce")
+    return pd.to_datetime(df[COL_TIMESTAMP], format="mixed", errors="coerce") - pd.Timedelta(
+        minutes=15
+    )
+
+
+def _populate_calendar_from_start(out: pd.DataFrame, ts: pd.Series) -> pd.DataFrame:
+    """Derive calendar columns directly from an interval_start timestamp series."""
+    out[COL_INTERVAL_START] = ts
+    out["date"] = ts.dt.date
+    if ts.isna().any():
+        out["year"] = ts.dt.year.astype("Int16")
+        out["month"] = ts.dt.month.astype("Int8")
+        out["hour"] = ts.dt.hour.astype("Int8")
+    else:
+        out["year"] = ts.dt.year.astype("int16")
+        out["month"] = ts.dt.month.astype("int8")
+        out["hour"] = ts.dt.hour.astype("int8")
+    out[COL_IS_DAYTIME] = out["hour"].ge(DAYTIME_START_HOUR).fillna(False)
+    out["time_band"] = np.where(out[COL_IS_DAYTIME], "Daytime (06–23)", "Overnight (00–05)")
+    out["day_of_week"] = pd.Categorical(
+        ts.dt.day_name(), categories=DAY_ORDER, ordered=True
+    )
+    out["is_weekend"] = ts.dt.day_of_week.ge(5).fillna(False)
+    out["day_type"] = np.where(out["is_weekend"], "Weekend", "Weekday")
+    out["season"] = out["month"].map(MONTH_TO_SEASON)
+    out["period_type"] = np.where(
+        out["season"] == "Summer", "Summer (Jun–Aug)", "Off-Season (Sep–May)"
+    )
+    return out
+
+
 def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
     """Add calendar features derived from interval_start (timestamp - 15 min).
 
@@ -68,24 +103,10 @@ def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
     23:45-00:00 of the previous day and 06:00 represents 05:45-06:00 (overnight).
     """
     out = df.copy()
-    ts = out[COL_TIMESTAMP] - pd.Timedelta(minutes=15)
-    out[COL_INTERVAL_START] = ts
-    out["date"] = ts.dt.date
-    out["year"] = ts.dt.year.astype("int16")
-    out["month"] = ts.dt.month.astype("int8")
-    out["hour"] = ts.dt.hour.astype("int8")
-    out[COL_IS_DAYTIME] = out["hour"] >= DAYTIME_START_HOUR
-    out["time_band"] = np.where(out[COL_IS_DAYTIME], "Daytime (06–23)", "Overnight (00–05)")
-    out["day_of_week"] = pd.Categorical(
-        ts.dt.day_name(), categories=DAY_ORDER, ordered=True
+    ts = pd.to_datetime(out[COL_TIMESTAMP], format="mixed", errors="coerce") - pd.Timedelta(
+        minutes=15
     )
-    out["is_weekend"] = ts.dt.day_of_week >= 5
-    out["day_type"] = np.where(out["is_weekend"], "Weekend", "Weekday")
-    out["season"] = out["month"].map(MONTH_TO_SEASON)
-    out["period_type"] = np.where(
-        out["season"] == "Summer", "Summer (Jun–Aug)", "Off-Season (Sep–May)"
-    )
-    return out
+    return _populate_calendar_from_start(out, ts)
 
 
 def engineer_features(
@@ -110,9 +131,29 @@ def engineer_features(
         return df.copy(), float(proxy_benchmark or 1.0)
 
     out = add_calendar_features(df)
-    sales_i = out[COL_SALES].astype("int64")
-    red_i = out[COL_REDEMPTIONS].astype("int64")
+    sales_num = pd.to_numeric(out[COL_SALES], errors="coerce")
+    red_num = pd.to_numeric(out[COL_REDEMPTIONS], errors="coerce")
+    sales_finite = pd.Series(
+        np.isfinite(sales_num.to_numpy(dtype="float64", na_value=np.nan)), index=out.index
+    )
+    red_finite = pd.Series(
+        np.isfinite(red_num.to_numpy(dtype="float64", na_value=np.nan)), index=out.index
+    )
+    has_invalid_num = bool((~sales_finite).any() or (~red_finite).any())
+
+    if has_invalid_num or out[COL_INTERVAL_START].isna().any():
+        valid_mask = sales_finite & red_finite & out[COL_INTERVAL_START].notna()
+        out = out.loc[valid_mask].copy()
+        if out.empty:
+            return out, float(proxy_benchmark or 1.0)
+        sales_num = sales_num.loc[valid_mask]
+        red_num = red_num.loc[valid_mask]
+
+    sales_i = sales_num.round().astype("int64")
+    red_i = red_num.round().astype("int64")
     total_i = sales_i + red_i
+    out[COL_SALES] = sales_i.astype("int32")
+    out[COL_REDEMPTIONS] = red_i.astype("int32")
     out[COL_TOTAL] = total_i.astype("int32")
     out[COL_NET_BALANCE] = (sales_i - red_i).astype("int32")
 
@@ -173,11 +214,12 @@ def filter_data(
     ):
         return df.iloc[0:0].copy()
 
+    ts_col = _get_interval_start(df)
     if start_date is not None:
-        mask &= df[COL_TIMESTAMP] >= pd.Timestamp(start_date)
+        mask &= ts_col >= pd.Timestamp(start_date)
     if end_date is not None:
         end_ts = pd.Timestamp(end_date) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
-        mask &= df[COL_TIMESTAMP] <= end_ts
+        mask &= ts_col <= end_ts
 
     if seasons is not None:
         season_list = list(seasons)
@@ -238,8 +280,18 @@ def aggregate_data(df: pd.DataFrame, granularity: str = "Daily") -> pd.DataFrame
         if flag_col in df.columns:
             agg_dict[f"{flag_col}_count"] = (flag_col, "sum")
 
-    grouped = df.set_index(COL_TIMESTAMP).resample(rule).agg(**agg_dict).reset_index()
+    work = df.copy()
+    work[COL_INTERVAL_START] = _get_interval_start(work)
+    grouped = (
+        work.set_index(COL_INTERVAL_START)
+        .resample(rule, label="left", closed="left")
+        .agg(**agg_dict)
+        .reset_index()
+    )
     grouped = grouped.loc[grouped["intervals"] > 0].copy()
+
+    # Keep `timestamp` aligned to the resampled bucket start for chart/export compatibility
+    grouped[COL_TIMESTAMP] = grouped[COL_INTERVAL_START]
 
     # Recompute bounded Redemption Share from summed counts (avoid averaging ratios)
     tot_f = grouped[COL_TOTAL].to_numpy(dtype="float64")
@@ -250,14 +302,15 @@ def aggregate_data(df: pd.DataFrame, granularity: str = "Daily") -> pd.DataFrame
         out=np.full(len(grouped), np.nan, dtype="float64"),
         where=tot_f > 0,
     )
-    return add_calendar_features(grouped)
+    return _populate_calendar_from_start(grouped, grouped[COL_INTERVAL_START])
 
 
 def compute_rolling_daily_trends(df: pd.DataFrame) -> pd.DataFrame:
-    """Build daily totals with calendar-aware 7-day and 30-day rolling means."""
+    """Build daily totals with calendar-aware 7-day and 30-day rolling means on interval_start."""
     if df.empty:
         return pd.DataFrame(
             columns=[
+                COL_INTERVAL_START,
                 COL_TIMESTAMP,
                 COL_TOTAL,
                 COL_SALES,
@@ -269,9 +322,11 @@ def compute_rolling_daily_trends(df: pd.DataFrame) -> pd.DataFrame:
             ]
         )
 
+    work = df.copy()
+    work[COL_INTERVAL_START] = _get_interval_start(work)
     daily = (
-        df.set_index(COL_TIMESTAMP)
-        .resample("1D")
+        work.set_index(COL_INTERVAL_START)
+        .resample("1D", label="left", closed="left")
         .agg(
             total_activity=(COL_TOTAL, "sum"),
             sales_count=(COL_SALES, "sum"),
@@ -285,6 +340,7 @@ def compute_rolling_daily_trends(df: pd.DataFrame) -> pd.DataFrame:
     daily["rolling_7d_mean"] = active_total.rolling(window=7, min_periods=1).mean()
     daily["rolling_30d_mean"] = active_total.rolling(window=30, min_periods=1).mean()
     daily = daily.loc[daily["intervals"] > 0].reset_index()
+    daily[COL_TIMESTAMP] = daily[COL_INTERVAL_START]
     return daily
 
 
@@ -335,11 +391,12 @@ def compute_yearly_summary(df: pd.DataFrame) -> pd.DataFrame:
     if obs.empty:
         obs = df
 
+    obs_slots_col = COL_INTERVAL_START if COL_INTERVAL_START in obs.columns else COL_TIMESTAMP
     rows = []
     for year, grp in obs.groupby("year", observed=True):
         y = int(year)
         exp = len(pd.date_range(f"{y}-01-01 00:00:00", f"{y}-12-31 23:45:00", freq="15min"))
-        obs_slots = int(grp[COL_TIMESTAMP].nunique())
+        obs_slots = int(grp[obs_slots_col].nunique())
         sales_s = int(grp[COL_SALES].sum())
         red_s = int(grp[COL_REDEMPTIONS].sum())
         tot_s = sales_s + red_s
@@ -394,7 +451,7 @@ def compute_top_daily_peaks(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
         agg_spec["has_batch_sync"] = (COL_IS_BATCH_SYNC, "any")
 
     daily = (
-        df.assign(date=df[COL_TIMESTAMP].dt.date)
+        df.assign(date=_get_interval_start(df).dt.date)
         .groupby("date", observed=True)
         .agg(**agg_spec)
         .reset_index()

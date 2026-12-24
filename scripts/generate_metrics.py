@@ -61,6 +61,12 @@ def _season_table(df) -> dict:
 
 def main() -> None:
     raw_obs, quality_obs = load_and_validate_data(fill_missing_zeros=False)
+    try:
+        quality_obs["source_file"] = str(
+            Path(quality_obs["source_file"]).resolve().relative_to(PROJECT_ROOT)
+        ).replace("\\", "/")
+    except ValueError:
+        quality_obs["source_file"] = Path(quality_obs["source_file"]).name
     bench_obs = compute_proxy_benchmark(raw_obs, percentile=99.0)
     feat_obs, bench_obs = engineer_features(raw_obs, proxy_benchmark=bench_obs)
     kpis_obs = calculate_kpis(feat_obs, proxy_benchmark=bench_obs)

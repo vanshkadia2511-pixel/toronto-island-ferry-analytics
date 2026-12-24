@@ -10,12 +10,23 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import duckdb  # noqa: E402
+import duckdb
 
-from src.config import DATA_PATH  # noqa: E402
-from src.data_loader import load_and_validate_data  # noqa: E402
-from src.features import compute_proxy_benchmark, engineer_features  # noqa: E402
-from src.kpis import calculate_kpis  # noqa: E402
+from src.config import (
+    COL_NET_BALANCE,
+    COL_REDEMPTIONS,
+    COL_SALES,
+    COL_TOTAL,
+    DATA_PATH,
+)
+from src.data_loader import load_and_validate_data
+from src.features import (
+    compute_proxy_benchmark,
+    compute_top_daily_peaks,
+    compute_yearly_summary,
+    engineer_features,
+)
+from src.kpis import calculate_kpis
 
 
 def main() -> None:
@@ -50,44 +61,129 @@ def main() -> None:
     feat_df, bench = engineer_features(raw_df, proxy_benchmark=bench)
     kpis_pd = calculate_kpis(feat_df, proxy_benchmark=bench)
 
-    checks = [
-        ("row_count", int(core_sql["row_count"]), kpis_pd["row_count"]),
-        ("sales_sum", int(core_sql["sales_sum"]), kpis_pd["sales_sum"]),
-        ("redemptions_sum", int(core_sql["redemptions_sum"]), kpis_pd["redemptions_sum"]),
-        ("combined_sum", int(core_sql["combined_sum"]), kpis_pd["total_activity_sum"]),
-        ("net_balance_sum", int(core_sql["net_balance_sum"]), kpis_pd["net_ticket_balance_sum"]),
+    checks: list[tuple[str, object, object]] = [
+        ("core.row_count", int(core_sql["row_count"]), kpis_pd["row_count"]),
+        ("core.sales_sum", int(core_sql["sales_sum"]), kpis_pd["sales_sum"]),
+        ("core.redemptions_sum", int(core_sql["redemptions_sum"]), kpis_pd["redemptions_sum"]),
+        ("core.combined_sum", int(core_sql["combined_sum"]), kpis_pd["total_activity_sum"]),
         (
-            "redemption_share_pct",
+            "core.net_balance_sum",
+            int(core_sql["net_balance_sum"]),
+            kpis_pd["net_ticket_balance_sum"],
+        ),
+        (
+            "core.redemption_share_pct",
             float(core_sql["redemption_share_pct"]),
             kpis_pd["redemption_share_pct"],
         ),
-        ("mean_total", float(core_sql["mean_total"]), kpis_pd["mean_total_activity"]),
-        ("median_total", float(core_sql["median_total"]), kpis_pd["median_total_activity"]),
-        ("p99_benchmark", float(core_sql["p99_benchmark"]), kpis_pd["proxy_benchmark"]),
-        ("balanced_burst_count", int(core_sql["balanced_burst_count"]), kpis_pd["batch_sync_count"]),
+        ("core.mean_total", float(core_sql["mean_total"]), kpis_pd["mean_total_activity"]),
+        ("core.median_total", float(core_sql["median_total"]), kpis_pd["median_total_activity"]),
+        ("core.p99_benchmark", float(core_sql["p99_benchmark"]), kpis_pd["proxy_benchmark"]),
+        (
+            "core.balanced_burst_count",
+            int(core_sql["balanced_burst_count"]),
+            kpis_pd["batch_sync_count"],
+        ),
     ]
+
+    # Yearly (11) & YoY (11)
+    yearly_pd = compute_yearly_summary(feat_df).sort_values("year").reset_index(drop=True)
+    yearly_sql_s = yearly_sql.sort_values("year").reset_index(drop=True)
+    for idx in range(len(yearly_pd)):
+        y = int(yearly_pd.loc[idx, "year"])
+        sql_row = yearly_sql_s.loc[yearly_sql_s["year"] == y].iloc[0]
+        checks.append((f"yearly.{y}.total_sum", int(sql_row["combined_sum"]), int(yearly_pd.loc[idx, "total_sum"])))
+        sql_yoy = None if sql_row["yoy_change_pct"] != sql_row["yoy_change_pct"] else float(sql_row["yoy_change_pct"])
+        pd_yoy = None if yearly_pd.loc[idx, "yoy_change_pct"] != yearly_pd.loc[idx, "yoy_change_pct"] else float(yearly_pd.loc[idx, "yoy_change_pct"])
+        checks.append((f"yoy.{y}.pct", sql_yoy, pd_yoy))
+
+    # Seasonal (4)
+    season_pd = (
+        feat_df.groupby("season", observed=True)
+        .agg(combined_sum=(COL_TOTAL, "sum"), mean_total=(COL_TOTAL, "mean"))
+        .round(2)
+    )
+    for _, srow in season_sql.iterrows():
+        s = str(srow["season"])
+        checks.append(
+            (
+                f"season.{s}",
+                (int(srow["combined_sum"]), float(srow["mean_total"])),
+                (int(season_pd.loc[s, "combined_sum"]), float(season_pd.loc[s, "mean_total"])),
+            )
+        )
+
+    # Day type (2)
+    dt_pd = (
+        feat_df.groupby("day_type", observed=True)
+        .agg(combined_sum=(COL_TOTAL, "sum"), mean_total=(COL_TOTAL, "mean"))
+        .round(2)
+    )
+    for _, drow in daytype_sql.iterrows():
+        dt = str(drow["day_type"])
+        checks.append(
+            (
+                f"day_type.{dt}",
+                (int(drow["combined_sum"]), float(drow["mean_total"])),
+                (int(dt_pd.loc[dt, "combined_sum"]), float(dt_pd.loc[dt, "mean_total"])),
+            )
+        )
+
+    # Top 10 daily peaks (10/10)
+    top10_pd = compute_top_daily_peaks(feat_df, n=10).reset_index(drop=True)
+    top10_sql_s = top10_sql.reset_index(drop=True)
+    for i in range(10):
+        sql_d = str(top10_sql_s.loc[i, "service_date"])[:10]
+        pd_d = str(top10_pd.loc[i, "date"])[:10]
+        sql_vals = (
+            sql_d,
+            int(top10_sql_s.loc[i, "combined_sum"]),
+            int(top10_sql_s.loc[i, "sales_sum"]),
+            int(top10_sql_s.loc[i, "redemptions_sum"]),
+            int(top10_sql_s.loc[i, "net_balance"]),
+        )
+        pd_vals = (
+            pd_d,
+            int(top10_pd.loc[i, COL_TOTAL]),
+            int(top10_pd.loc[i, COL_SALES]),
+            int(top10_pd.loc[i, COL_REDEMPTIONS]),
+            int(top10_pd.loc[i, COL_NET_BALANCE]),
+        )
+        checks.append((f"top10_day.{i + 1}", sql_vals, pd_vals))
 
     mismatches = []
     for name, sql_val, pd_val in checks:
-        if sql_val != pd_val:
+        ok = sql_val == pd_val
+        if not ok:
             mismatches.append((name, sql_val, pd_val))
-        print(f"  [{('OK' if sql_val == pd_val else 'MISMATCH')}] {name}: DuckDB={sql_val} | Pandas={pd_val}")
+        print(f"  [{('OK' if ok else 'MISMATCH')}] {name}: DuckDB={sql_val} | Pandas={pd_val}")
 
     report = {
         "checks_run": len(checks),
         "mismatches": len(mismatches),
+        "groups": {
+            "core": 10,
+            "yearly": len(yearly_pd),
+            "yoy": len(yearly_pd),
+            "seasonal": len(season_sql),
+            "day_type": len(daytype_sql),
+            "top_10_daily_peaks": 10,
+        },
         "mismatch_details": mismatches,
         "core_sql": {k: str(v) for k, v in core_sql.items()},
         "low_activity_sensitivity_pct": {k: float(v) for k, v in low_sens_sql.items()},
-        "season_sql": season_sql.to_dict(orient="records"),
-        "day_type_sql": daytype_sql.to_dict(orient="records"),
-        "top_10_days_sql": top10_sql.assign(service_date=top10_sql["service_date"].astype(str)).to_dict(orient="records"),
-        "yearly_sql_rows": len(yearly_sql),
+        "yearly_sql": json.loads(yearly_sql_s.to_json(orient="records")),
+        "season_sql": json.loads(season_sql.to_json(orient="records")),
+        "day_type_sql": json.loads(daytype_sql.to_json(orient="records")),
+        "top_10_days_sql": top10_sql_s.assign(
+            service_date=top10_sql_s["service_date"].astype(str)
+        ).to_dict(orient="records"),
+        "yearly_sql_rows": len(yearly_sql_s),
     }
 
     out_path = PROJECT_ROOT / "docs" / "sql_validation_results.json"
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"\nWrote SQL validation results to {out_path}")
+    print(f"\nWrote SQL validation results ({len(checks) - len(mismatches)}/{len(checks)} OK) to {out_path}")
     if mismatches:
         raise SystemExit(1)
 
