@@ -36,16 +36,15 @@
 | `scripts/statistical_analysis.py` (Bootstrap CIs & Cliff's delta) | **Executed cleanly** — Summer `3.99×`/slot & `4.92×`/day (`δ=0.756`, large), Weekend `1.79×` (`δ=0.124`, negligible), daily `r=0.9810` |
 | Streamlit `AppTest` | **0 exceptions** across default run and all 6 `Time Band` options (`All hours`, `Daytime`, `Overnight`, `Morning`, `Afternoon`, `Evening`) |
 | Live Chrome CDP screenshots (5 tabs, expanded heights) | **0 errors, 16/16 plots rendered across DOM** (`01_overview_timeline.png`, `02_heatmaps.png`, `03_patterns_comparisons.png`, `04_anomalies_data_quality.png`, `05_methodology_limits.png` — visually inspected at `1440px` desktop; all 14 efficiency-band table columns visible without horizontal scroll; `P99 (962)` and `Filtered IQR fence (210)` padded from lines; zero clipping) |
-| GitHub Actions CI run status | **UNVERIFIED** (requires push after user approval & GitHub Actions check) |
-| `pip-audit` dependency CVE scan | **UNVERIFIED** (`pip-audit` not run locally) |
+| GitHub Actions CI run status | **PASSING** — Run [`51767337907`](https://github.com/vanshkadia2511-pixel/toronto-island-ferry-analytics/actions/runs/51767337907) (`6d6df46`) → **`success`** |
+| `pip-audit` dependency CVE scan | **RUN (`pip-audit 2.10.1`)** — **0 CVEs** in direct deps (`pandas`, `numpy`, `plotly`, `streamlit`, `pytest`, `ruff`); **1 transitive CVE**: `pillow 13.0.0` (`CVE-2026-137940`, Medium CVSS `5.7`, `ImageMath` `INT32_MIN / -1` overflow; fixed in `13.1.0`, not yet published on PyPI as of `2026-12-25`). **Not reachable** in `PROJECT2` (no image upload or `ImageMath` call). |
 | Dark mode & mobile-width screenshot check | **UNVERIFIED** (desktop `1440px` light mode inspected) |
 
 ---
 
 ## 3. Release Readiness Verdict
-- **Code, Analytics & Documentation:** **READY** — analytically defensible, bug-remediated, client-brief mapped, tested (`22/22`), full-`ruff` clean, SQL-reconciled (`52/52`), license-attributed, and strictly consistent across docs.
-- **External Submission Blockers (User Actions):**
-  1. Review and approve `git commit` + `git push` (no commit/push executed automatically).
-  2. Deploy `app.py` on **Streamlit Community Cloud** (`https://share.streamlit.io/`, Python `3.12`) and add the live URL to `README.md`.
-  3. Record and upload **Video A (Project Demo)** & **Video B (Unified Mentor Experience)** using `docs/video_scripts_and_qa.md`.
-  4. Verify GitHub Actions CI status after push.
+- **Code, Analytics & Documentation:** **READY** — analytically defensible, bug-remediated, client-brief mapped, tested (`22/22`), full-`ruff` clean, SQL-reconciled (`52/52`), CI verified **GREEN**, `pip-audit` documented, license-attributed, and strictly consistent across docs.
+- **External / Upstream Items (Not Possible Automatically):**
+  1. Deploy `app.py` on **Streamlit Community Cloud** (`https://share.streamlit.io/`, Python `3.12`) and paste the live `https://*.streamlit.app` URL to add to `README.md` & `docs/project_report.md`.
+  2. Record and upload **Video A (Project Demo)** & **Video B (Unified Mentor Experience)** using `docs/video_scripts_and_qa.md`.
+  3. Upgrade transitive `pillow` to `>=13.1.0` once published on PyPI, then re-run `pip-audit`.
