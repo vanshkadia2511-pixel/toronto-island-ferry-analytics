@@ -11,7 +11,7 @@
 | ID | Finding | Current Status | Verification Evidence |
 |---|---|---|---|
 | **A-01** | `Redemption Pressure Ratio` removed | **RESOLVED** | Restored as standalone `redemption_pressure_ratio = R/(S+1)` in `src/features.py` (excluded from `Activity Intensity Index`); documented in `app.py` Methodology tab & `docs/data_dictionary.md`. |
-| **A-02** | Live Streamlit deployment & 2 videos missing | **OPEN (User Action)** | Requires user's Streamlit Community Cloud sign-in & self-recording (updated scripts ready in `docs/video_scripts_and_qa.md`). |
+| **A-02** | Live Streamlit deployment & 2 videos missing | **PARTIAL (Live URL DONE)** | Live at [toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) (HTTP `200` verified `2026-12-25`); Videos A & B still require student recording. |
 | **A-03** | Low-activity default (`5%` P99 = `48.08`) > 2× median | **RESOLVED** | Tightened to `1.0%` of P99 (`9.62` tx/15-min) with fractional `0.5%` slider (`0.5%–25.0%`); dynamic `PERCENTILE_CONT(0.99)` CTE sweep in `sql/analysis_queries.sql`. |
 | **BUG-01** | `aggregate_data` double-subtracted 15 min (shifting Daily to `hour=23` prior day) | **RESOLVED** | Resamples on `interval_start` (`label="left", closed="left"`) and populates calendar columns directly without double subtraction (`test_bug01_aggregate_data_no_double_subtraction_at_midnight`). |
 | **BUG-02** | Non-numeric/blank/`NaT`/empty CSV crashed (`IntCastingNaNError`) & warned | **RESOLVED** | Warning-free `format="mixed"` parsing, numeric coercion, invalid-row accounting in `quality_report`, empty CSV safe path (`test_bug02_loader_and_features_handle_invalid_and_empty_csv`). |
@@ -44,7 +44,7 @@
 
 ## 3. Release Readiness Verdict
 - **Code, Analytics & Documentation:** **READY** — analytically defensible, bug-remediated, client-brief mapped, tested (`22/22`), full-`ruff` clean, SQL-reconciled (`52/52`), CI verified **GREEN**, `pip-audit` documented, license-attributed, and strictly consistent across docs.
-- **External / Upstream Items (Not Possible Automatically):**
-  1. Deploy `app.py` on **Streamlit Community Cloud** (`https://share.streamlit.io/`, Python `3.12`) and paste the live `https://*.streamlit.app` URL to add to `README.md` & `docs/project_report.md`.
-  2. Record and upload **Video A (Project Demo)** & **Video B (Unified Mentor Experience)** using `docs/video_scripts_and_qa.md`.
-  3. Upgrade transitive `pillow` to `>=13.1.0` once published on PyPI, then re-run `pip-audit`.
+- **External / Upstream Items:**
+  1. **Videos A & B:** Record and upload **Video A (Project Demo)** & **Video B (Unified Mentor Experience)** using `docs/video_scripts_and_qa.md` (own face & natural voice).
+  2. **Upstream `pillow >= 13.1.0`:** Upgrade once published on PyPI and re-run `pip-audit`.
+  3. *(Note: Live Streamlit URL verified HTTP `200`; full interactive browser click-through on the cloud URL was not run because `chrome-devtools` MCP is unavailable in this session.)*

@@ -195,7 +195,8 @@ Expanded test suite in `tests/test_ferry_analytics.py` (**22/22 passing** via ba
 2. **Audit upstream data feeds:** Verify the `36` symmetric batch-sync bursts (`2023-08-15 20:15` peaking at `14,445`), the top sales-only spikes (`2015-05-19 16:30`: `3,017 S / 0 R`), and the post-2016 shift in Net Ticket Balance.
 3. **Integrate operational telemetry:** Pair ticket counts with route-level boarding counts, vessel capacities, departure schedules, staffing rosters, and weather to replace activity proxies with true occupancy KPIs (e.g., TCQSM Passenger Load Factor).
 
-## 12. Limitations & Data License
+## 12. Limitations, Deployment & Data License
+- **Live Public Deployment:** [https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) *(Streamlit Community Cloud, Python `3.12`; HTTP `200` verified on `2026-12-25`)*
 - Activity ≠ occupancy; no route, vessel capacity, staffing, or cost data.
 - **License & Attribution:** *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).* Derived metrics and charts are independent adaptations and do not imply endorsement by the City of Toronto.
 

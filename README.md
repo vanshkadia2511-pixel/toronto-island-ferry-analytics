@@ -11,8 +11,9 @@
 ![SQL](https://img.shields.io/badge/Cross--Check-DuckDB%2052%2F52%20exact-0EA5E9)
 ![Lint](https://img.shields.io/badge/ruff-0%20errors-brightgreen)
 ![License](https://img.shields.io/badge/Data-OGL%20Toronto-blue)
+[![Live App](https://img.shields.io/badge/Live%20Demo-Streamlit%20Cloud-FF4B4B?logo=streamlit&logoColor=white)](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/)
 
-[Overview](#-what-this-project-does) · [Architecture](#️-architecture--workflow) · [Screenshots](#-dashboard-preview) · [Key Findings](#-verified-key-findings) · [Quick Start](#-quick-start) · [Docs](#-documentation)
+[Live App](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) · [Overview](#-what-this-project-does) · [Architecture](#️-architecture--workflow) · [Screenshots](#-dashboard-preview) · [Key Findings](#-verified-key-findings) · [Quick Start](#-quick-start) · [Docs](#-documentation)
 
 </div>
 
@@ -165,7 +166,8 @@ python scripts\validate_with_sql.py     # DuckDB SQL cross-check (requires optio
 All KPIs, aggregations, visualizations, and anomaly flags are independent analytical adaptations and do not imply endorsement by the City of Toronto. Data is provided "as is".
 
 ## Status & Limitations
-- **Public Streamlit deployment:** Not yet deployed (see [`docs/deployment_and_videos.md`](docs/deployment_and_videos.md)).
-- **Remote GitHub Actions CI & dependency CVE scan (`pip-audit`):** Unverified locally (CI runs on GitHub after push; `pip-audit` not executed).
+- **Public Streamlit deployment:** **LIVE** at [toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) *(HTTP `200` verified on `2026-12-25`; full interactive cloud browser walkthrough not executed in this session)*.
+- **GitHub Actions CI:** **PASSING** (`ruff` + `pytest` — see [`docs/final_audit_report.md`](docs/final_audit_report.md)).
+- **`pip-audit 2.10.1`:** `0` CVEs in direct dependencies; `1` transitive CVE (`pillow 13.0.0`, `CVE-2026-137940`, Medium, not reachable here; `13.1.0` not yet on PyPI).
 - **Feedback videos (Part A & B):** Scripts ready; videos not yet recorded/published.
 - **No operational telemetry:** Route splits, vessel passenger limits, staffing, and cost data are outside this dataset.
