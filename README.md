@@ -169,5 +169,8 @@ All KPIs, aggregations, visualizations, and anomaly flags are independent analyt
 - **Public Streamlit deployment:** **LIVE** at [toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) *(HTTP `200` verified on `2026-12-25`; full interactive cloud browser walkthrough not executed in this session)*.
 - **GitHub Actions CI:** **PASSING** (`ruff` + `pytest` — see [`docs/final_audit_report.md`](docs/final_audit_report.md)).
 - **`pip-audit 2.10.1`:** `0` CVEs in direct dependencies; `1` transitive CVE (`pillow 13.0.0`, `CVE-2026-137940`, Medium, not reachable here; `13.1.0` not yet on PyPI).
-- **Feedback videos (Part A & B):** Scripts ready; videos not yet recorded/published.
+- **Feedback videos (Part A & B):**
+  - **Part A — Project Explanation Video:** [Google Drive](https://drive.google.com/file/d/1EZ4L3vw4yDSzFjWYmnxogBIxrrTbdEHa/view?usp=drive_link)
+  - **Part B — Internship Experience & Feedback Video:** [Google Drive](https://drive.google.com/file/d/13oO_XYNs9Po5QvNPS3fqDTsC0PhM_wHR/view?usp=sharing)
+  - *(Playback/public-sharing permissions were not independently verified from this environment; confirm "Anyone with the link can view".)*
 - **No operational telemetry:** Route splits, vessel passenger limits, staffing, and cost data are outside this dataset.

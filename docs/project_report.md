@@ -197,6 +197,9 @@ Expanded test suite in `tests/test_ferry_analytics.py` (**22/22 passing** via ba
 
 ## 12. Limitations, Deployment & Data License
 - **Live Public Deployment:** [https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/](https://toronto-island-ferry-analytics-ktzy76yrrwevy5gkw4ekwd.streamlit.app/) *(Streamlit Community Cloud, Python `3.12`; HTTP `200` verified on `2026-12-25`)*
+- **Project Explanation Video (Part A):** [Google Drive](https://drive.google.com/file/d/1EZ4L3vw4yDSzFjWYmnxogBIxrrTbdEHa/view?usp=drive_link)
+- **Internship Experience & Feedback Video (Part B):** [Google Drive](https://drive.google.com/file/d/13oO_XYNs9Po5QvNPS3fqDTsC0PhM_wHR/view?usp=sharing)
+- *(Video link permissions/playback not independently verified here; ensure sharing is set to "Anyone with the link can view".)*
 - Activity ≠ occupancy; no route, vessel capacity, staffing, or cost data.
 - **License & Attribution:** *Contains information licensed under the [Open Government Licence – Toronto](https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/).* Derived metrics and charts are independent adaptations and do not imply endorsement by the City of Toronto.
 
