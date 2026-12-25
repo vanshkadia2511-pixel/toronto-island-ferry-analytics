@@ -61,6 +61,108 @@ DAY_ORDER = [
 DAYTIME_START_HOUR = 6
 DAYTIME_END_HOUR = 23
 
+# Four operational efficiency bands derived from interval_start hour
+EFFICIENCY_BAND_ORDER = [
+    "Overnight (00–05)",
+    "Morning (06–11)",
+    "Afternoon (12–17)",
+    "Evening (18–23)",
+]
+
+TIME_BAND_OPTIONS = [
+    "All hours",
+    "Daytime (06–23)",
+    "Overnight (00–05)",
+    "Morning (06–11)",
+    "Afternoon (12–17)",
+    "Evening (18–23)",
+]
+
+# Client-brief metric mapping (Unified Mentor / Toronto Parks, Forestry & Recreation)
+CLIENT_BRIEF_METRIC_MAPPING = [
+    {
+        "brief_term": "Total Activity Load",
+        "proxy_metric": "Combined Transactions (sales_count + redemption_count)",
+        "status": "Adapted (Proxy)",
+        "scope_limit": (
+            "Counts both purchase and scan events — NOT unique passengers. "
+            "No boarding counts or route splits exist in the CSV."
+        ),
+    },
+    {
+        "brief_term": "Redemption Pressure Ratio",
+        "proxy_metric": "redemption_pressure_ratio (standalone) + Redemption Share (%)",
+        "status": "Kept Standalone / Bounded",
+        "scope_limit": (
+            "R / (S + 1) explodes when Sales = 0, so it is excluded from load scoring. "
+            "Bounded Redemption Share = R / (S + R) × 100 tracks ticket-type balance only."
+        ),
+    },
+    {
+        "brief_term": "Operational Load Index",
+        "proxy_metric": "Activity Intensity Index (0–100, clipped)",
+        "status": "Refactored (Proxy)",
+        "scope_limit": (
+            "Replaced legacy RPR-blended index (RPR inflated Winter scores). "
+            "Measures ticket activity vs historical P99, NOT vessel occupancy."
+        ),
+    },
+    {
+        "brief_term": "Idle Capacity Indicator",
+        "proxy_metric": "is_low_activity / is_sustained_low_activity",
+        "status": "Renamed (Proxy)",
+        "scope_limit": (
+            "Flags 15-min slots ≤1.0% of P99 (default) and contiguous ≥1 hr runs. "
+            "Does NOT measure empty seats, idle vessels, or crew availability."
+        ),
+    },
+    {
+        "brief_term": "Capacity Utilization Ratio",
+        "proxy_metric": "intensity_unclipped_pct = (Combined / P99) × 100",
+        "status": "Adapted (Proxy)",
+        "scope_limit": (
+            "Relative to historical P99 ticket volume — NOT passengers ÷ vessel seats. "
+            "True utilization requires vessel ID, passenger limits, and boarding logs."
+        ),
+    },
+    {
+        "brief_term": "Congestion Pressure Index",
+        "proxy_metric": "Activity Intensity Index + is_high_load (≥75% P99)",
+        "status": "Adapted (Proxy)",
+        "scope_limit": (
+            "Ticket-volume intensity proxy only. Cannot measure dock queue lengths, "
+            "wait times, missed sailings, or safety crowding."
+        ),
+    },
+    {
+        "brief_term": "Idle Capacity %",
+        "proxy_metric": "Low-Activity Interval %",
+        "status": "Renamed (Proxy)",
+        "scope_limit": (
+            "Share of slots ≤ low-activity threshold, split by Daytime/Overnight and "
+            "4 efficiency bands. Cannot quantify vessel downtime or cost savings."
+        ),
+    },
+    {
+        "brief_term": "Peak Strain Duration",
+        "proxy_metric": "Peak Strain Duration (Proxy, hours ≥90% P99)",
+        "status": "Adapted (Proxy)",
+        "scope_limit": (
+            "Cumulative time above a statistical threshold (also excl. batch-sync and "
+            "≥30 min contiguous runs). NOT safety exceedance or physical overload."
+        ),
+    },
+    {
+        "brief_term": "Operational Variability Score",
+        "proxy_metric": "Variability CV (std / mean) + robust QCD",
+        "status": "Adapted (Proxy)",
+        "scope_limit": (
+            "Reported with and without 36 flagged balanced-burst spikes alongside "
+            "QCD = (Q3−Q1)/(Q3+Q1). Does NOT measure staffing or financial variance."
+        ),
+    },
+]
+
 # Default operational thresholds (configurable in the Streamlit sidebar)
 DEFAULT_CAPACITY_PERCENTILE = 99.0  # P99 observed 15-min Combined Transactions
 DEFAULT_HIGH_UTIL_THRESHOLD_PCT = 75.0  # % of proxy benchmark considered high activity

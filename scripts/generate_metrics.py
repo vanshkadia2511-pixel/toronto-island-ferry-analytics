@@ -26,6 +26,7 @@ from src.data_loader import (
     summarize_missing_gaps,
 )
 from src.features import (
+    compute_efficiency_band_summary,
     compute_hourly_profile,
     compute_proxy_benchmark,
     compute_rolling_daily_trends,
@@ -105,6 +106,9 @@ def main() -> None:
         .round(2)
         .to_dict(orient="index")
     )
+
+    band_df = compute_efficiency_band_summary(feat_obs)
+    by_efficiency_band = band_df.set_index("efficiency_band").to_dict(orient="index")
 
     hourly_df = compute_hourly_profile(feat_obs)
     peak_mean_row = hourly_df.loc[hourly_df["mean"].idxmax()].to_dict()
@@ -203,6 +207,7 @@ def main() -> None:
         "by_season": by_season,
         "by_period": by_period,
         "by_day_type": by_day_type,
+        "by_efficiency_band": by_efficiency_band,
         "hourly_peaks": {
             "peak_mean_hour": peak_mean_row,
             "peak_median_hour": peak_med_row,

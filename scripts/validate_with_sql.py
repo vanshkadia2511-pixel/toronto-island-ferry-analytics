@@ -21,6 +21,7 @@ from src.config import (
 )
 from src.data_loader import load_and_validate_data
 from src.features import (
+    compute_efficiency_band_summary,
     compute_proxy_benchmark,
     compute_top_daily_peaks,
     compute_yearly_summary,
@@ -54,6 +55,7 @@ def main() -> None:
     daytype_sql = results[3]
     top10_sql = results[4]
     low_sens_sql = results[5].iloc[0].to_dict()
+    band_sql = results[6]
 
     # Compare against Pandas pipeline
     raw_df, _ = load_and_validate_data(DATA_PATH, fill_missing_zeros=False)
@@ -151,6 +153,32 @@ def main() -> None:
         )
         checks.append((f"top10_day.{i + 1}", sql_vals, pd_vals))
 
+    # Operational efficiency bands (4)
+    band_pd = compute_efficiency_band_summary(feat_df).set_index("efficiency_band")
+    for _, brow in band_sql.iterrows():
+        b = str(brow["efficiency_band"])
+        sql_vals = (
+            int(brow["slots"]),
+            int(brow["sales_sum"]),
+            int(brow["redemptions_sum"]),
+            int(brow["combined_sum"]),
+            int(brow["net_balance"]),
+            float(brow["mean_total"]),
+            float(brow["median_total"]),
+            float(brow["redemption_share_pct"]),
+        )
+        pd_vals = (
+            int(band_pd.loc[b, "slots"]),
+            int(band_pd.loc[b, "sales_sum"]),
+            int(band_pd.loc[b, "redemptions_sum"]),
+            int(band_pd.loc[b, "total_sum"]),
+            int(band_pd.loc[b, "net_balance"]),
+            float(band_pd.loc[b, "mean_total"]),
+            float(band_pd.loc[b, "median_total"]),
+            float(band_pd.loc[b, "redemption_share_pct"]),
+        )
+        checks.append((f"efficiency_band.{b}", sql_vals, pd_vals))
+
     mismatches = []
     for name, sql_val, pd_val in checks:
         ok = sql_val == pd_val
@@ -168,6 +196,7 @@ def main() -> None:
             "seasonal": len(season_sql),
             "day_type": len(daytype_sql),
             "top_10_daily_peaks": 10,
+            "efficiency_band": len(band_sql),
         },
         "mismatch_details": mismatches,
         "core_sql": {k: str(v) for k, v in core_sql.items()},
@@ -175,6 +204,7 @@ def main() -> None:
         "yearly_sql": json.loads(yearly_sql_s.to_json(orient="records")),
         "season_sql": json.loads(season_sql.to_json(orient="records")),
         "day_type_sql": json.loads(daytype_sql.to_json(orient="records")),
+        "efficiency_band_sql": json.loads(band_sql.to_json(orient="records")),
         "top_10_days_sql": top10_sql_s.assign(
             service_date=top10_sql_s["service_date"].astype(str)
         ).to_dict(orient="records"),

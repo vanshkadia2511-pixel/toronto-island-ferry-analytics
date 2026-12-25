@@ -35,6 +35,7 @@ from src.config import (
     DEFAULT_LOW_ACTIVITY_THRESHOLD_PCT,
     DEFAULT_STRAIN_THRESHOLD_PCT,
     DEFAULT_SUSTAINED_LOW_SLOTS,
+    EFFICIENCY_BAND_ORDER,
     GRANULARITY_MAP,
     MONTH_TO_SEASON,
     PARTIAL_YEARS,
@@ -70,6 +71,22 @@ def _get_interval_start(df: pd.DataFrame) -> pd.Series:
     )
 
 
+def _assign_efficiency_band(hours: pd.Series) -> pd.Categorical:
+    """Map interval_start hours (0-23) to ordered operational efficiency bands."""
+    h = pd.to_numeric(hours, errors="coerce")
+    labels = np.select(
+        [
+            h.between(0, 5).fillna(False).to_numpy(dtype=bool),
+            h.between(6, 11).fillna(False).to_numpy(dtype=bool),
+            h.between(12, 17).fillna(False).to_numpy(dtype=bool),
+            h.between(18, 23).fillna(False).to_numpy(dtype=bool),
+        ],
+        EFFICIENCY_BAND_ORDER,
+        default=None,
+    )
+    return pd.Categorical(labels, categories=EFFICIENCY_BAND_ORDER, ordered=True)
+
+
 def _populate_calendar_from_start(out: pd.DataFrame, ts: pd.Series) -> pd.DataFrame:
     """Derive calendar columns directly from an interval_start timestamp series."""
     out[COL_INTERVAL_START] = ts
@@ -84,6 +101,7 @@ def _populate_calendar_from_start(out: pd.DataFrame, ts: pd.Series) -> pd.DataFr
         out["hour"] = ts.dt.hour.astype("int8")
     out[COL_IS_DAYTIME] = out["hour"].ge(DAYTIME_START_HOUR).fillna(False)
     out["time_band"] = np.where(out[COL_IS_DAYTIME], "Daytime (06–23)", "Overnight (00–05)")
+    out["efficiency_band"] = _assign_efficiency_band(out["hour"])
     out["day_of_week"] = pd.Categorical(
         ts.dt.day_name(), categories=DAY_ORDER, ordered=True
     )
@@ -243,6 +261,12 @@ def filter_data(
         mask &= df[COL_IS_DAYTIME]
     elif time_band == "Overnight (00–05)":
         mask &= ~df[COL_IS_DAYTIME]
+    elif time_band in EFFICIENCY_BAND_ORDER:
+        if "efficiency_band" in df.columns:
+            mask &= df["efficiency_band"].eq(time_band).fillna(False)
+        else:
+            band_series = _assign_efficiency_band(ts_col.dt.hour)
+            mask &= pd.Series(band_series == time_band, index=df.index).fillna(False)
 
     return df.loc[mask].copy()
 
@@ -362,6 +386,95 @@ def compute_hourly_profile(df: pd.DataFrame) -> pd.DataFrame:
         .sort_values("hour")
     )
     return grouped.round(2)
+
+
+def compute_efficiency_band_summary(df: pd.DataFrame) -> pd.DataFrame:
+    """Summarize activity, low-activity share, and balance by 4 efficiency bands (interval_start).
+
+    Expects sub-daily interval records (e.g., 15-min slots); Daily resampled rows sit at 00:00:00.
+    """
+    cols = [
+        "efficiency_band",
+        "slots",
+        "share_of_slots_pct",
+        "sales_sum",
+        "redemptions_sum",
+        "total_sum",
+        "net_balance",
+        "share_of_total_pct",
+        "mean_total",
+        "median_total",
+        "p90_total",
+        "mean_activity_index",
+        "low_activity_pct",
+        "redemption_share_pct",
+    ]
+    if df.empty:
+        return pd.DataFrame(columns=cols)
+
+    work = df.copy()
+    if "efficiency_band" not in work.columns:
+        work["efficiency_band"] = _assign_efficiency_band(_get_interval_start(work).dt.hour)
+    else:
+        work["efficiency_band"] = pd.Categorical(
+            work["efficiency_band"], categories=EFFICIENCY_BAND_ORDER, ordered=True
+        )
+
+    agg_spec: dict[str, tuple[str, object]] = {
+        "slots": (COL_TOTAL, "count"),
+        "sales_sum": (COL_SALES, "sum"),
+        "redemptions_sum": (COL_REDEMPTIONS, "sum"),
+        "total_sum": (COL_TOTAL, "sum"),
+        "net_balance": (COL_NET_BALANCE, "sum"),
+        "mean_total": (COL_TOTAL, "mean"),
+        "median_total": (COL_TOTAL, "median"),
+        "p90_total": (
+            COL_TOTAL,
+            lambda s: float(np.percentile(s.dropna(), 90)) if s.notna().any() else np.nan,
+        ),
+        "mean_activity_index": (COL_ACTIVITY_INDEX, "mean"),
+    }
+    if COL_IS_LOW_ACTIVITY in work.columns:
+        agg_spec["low_activity_pct"] = (COL_IS_LOW_ACTIVITY, lambda s: float(s.mean() * 100.0))
+
+    grouped = work.groupby("efficiency_band", observed=True).agg(**agg_spec).reset_index()
+    if "low_activity_pct" not in grouped.columns:
+        grouped["low_activity_pct"] = np.nan
+
+    total_slots = float(grouped["slots"].sum())
+    grand_total = float(grouped["total_sum"].sum())
+    grouped["share_of_slots_pct"] = (
+        (grouped["slots"] / total_slots * 100.0) if total_slots > 0 else 0.0
+    )
+    grouped["share_of_total_pct"] = (
+        (grouped["total_sum"] / grand_total * 100.0) if grand_total > 0 else 0.0
+    )
+    tot_f = grouped["total_sum"].to_numpy(dtype="float64")
+    red_f = grouped["redemptions_sum"].to_numpy(dtype="float64")
+    grouped["redemption_share_pct"] = np.divide(
+        red_f * 100.0,
+        tot_f,
+        out=np.full(len(grouped), np.nan, dtype="float64"),
+        where=tot_f > 0,
+    )
+
+    order_map = {band: idx for idx, band in enumerate(EFFICIENCY_BAND_ORDER)}
+    grouped["_order"] = grouped["efficiency_band"].astype(str).map(order_map)
+    grouped = grouped.sort_values("_order").drop(columns=["_order"]).reset_index(drop=True)
+    grouped["efficiency_band"] = grouped["efficiency_band"].astype(str)
+
+    round_cols = [
+        "share_of_slots_pct",
+        "share_of_total_pct",
+        "mean_total",
+        "median_total",
+        "p90_total",
+        "mean_activity_index",
+        "low_activity_pct",
+        "redemption_share_pct",
+    ]
+    grouped[round_cols] = grouped[round_cols].astype("float64").round(2)
+    return grouped[cols]
 
 
 def compute_yearly_summary(df: pd.DataFrame) -> pd.DataFrame:

@@ -15,6 +15,7 @@ from src.charts import (
     build_anomaly_scatter_chart,
     build_congestion_heatmap,
     build_distribution_chart,
+    build_efficiency_band_chart,
     build_hourly_mean_median_chart,
     build_idle_heatmap,
     build_missingness_split_chart,
@@ -29,6 +30,7 @@ from src.charts import (
     build_yoy_change_chart,
 )
 from src.config import (
+    CLIENT_BRIEF_METRIC_MAPPING,
     COL_ACTIVITY_INDEX,
     COL_INTERVAL_START,
     COL_IS_ANOMALY_P995,
@@ -43,6 +45,7 @@ from src.config import (
     COL_SALES,
     COL_TIMESTAMP,
     COL_TOTAL,
+    EFFICIENCY_BAND_ORDER,
 )
 from src.data_loader import (
     compute_missingness_breakdown,
@@ -51,6 +54,7 @@ from src.data_loader import (
 )
 from src.features import (
     aggregate_data,
+    compute_efficiency_band_summary,
     compute_hourly_profile,
     compute_rolling_daily_trends,
     compute_top_daily_peaks,
@@ -697,3 +701,103 @@ def test_review_csv_download_bytes_matches_aggregate_data() -> None:
     parsed = pd.read_csv(io.BytesIO(csv_bytes))
     assert len(parsed) == 3882
     assert int(parsed[COL_TOTAL].sum()) == 25_757_344
+
+
+def test_efficiency_band_boundaries_on_interval_start() -> None:
+    """Efficiency bands classify strictly on interval_start (timestamp - 15 min)."""
+    ts = pd.Series(
+        [
+            pd.Timestamp("2024-07-06 00:00:00"),  # start 2024-07-05 23:45 -> Evening (18–23)
+            pd.Timestamp("2024-07-06 00:15:00"),  # start 2024-07-06 00:00 -> Overnight (00–05)
+            pd.Timestamp("2024-07-06 06:00:00"),  # start 2024-07-06 05:45 -> Overnight (00–05)
+            pd.Timestamp("2024-07-06 06:15:00"),  # start 2024-07-06 06:00 -> Morning (06–11)
+            pd.Timestamp("2024-07-06 12:00:00"),  # start 2024-07-06 11:45 -> Morning (06–11)
+            pd.Timestamp("2024-07-06 12:15:00"),  # start 2024-07-06 12:00 -> Afternoon (12–17)
+            pd.Timestamp("2024-07-06 18:00:00"),  # start 2024-07-06 17:45 -> Afternoon (12–17)
+            pd.Timestamp("2024-07-06 18:15:00"),  # start 2024-07-06 18:00 -> Evening (18–23)
+        ]
+    )
+    df = pd.DataFrame(
+        {
+            "source_id": pd.Series(range(1, 9), dtype="Int32"),
+            COL_TIMESTAMP: ts,
+            COL_SALES: [0, 1, 2, 10, 20, 30, 40, 5],
+            COL_REDEMPTIONS: [0, 1, 2, 15, 25, 35, 45, 5],
+            COL_IS_MISSING_SLOT: [False] * 8,
+            COL_IS_ANOMALY_P995: [False] * 8,
+            COL_IS_BATCH_SYNC: [False] * 8,
+        }
+    )
+    feat, _ = engineer_features(df, proxy_benchmark=100.0, idle_pct=5.0)
+    assert list(feat["efficiency_band"]) == [
+        "Evening (18–23)",
+        "Overnight (00–05)",
+        "Overnight (00–05)",
+        "Morning (06–11)",
+        "Morning (06–11)",
+        "Afternoon (12–17)",
+        "Afternoon (12–17)",
+        "Evening (18–23)",
+    ]
+
+    # Filtering across every band (including fallback without precomputed column)
+    for band in EFFICIENCY_BAND_ORDER:
+        sub = filter_data(feat, time_band=band)
+        assert len(sub) == 2
+        assert set(sub["efficiency_band"]) == {band}
+        sub_fallback = filter_data(feat.drop(columns=["efficiency_band"]), time_band=band)
+        assert len(sub_fallback) == 2
+
+    # Summary table ordering, exact totals, zero-sum safety, and empty safety
+    summary = compute_efficiency_band_summary(feat)
+    assert list(summary["efficiency_band"]) == EFFICIENCY_BAND_ORDER
+    assert list(summary["slots"]) == [2, 2, 2, 2]
+    assert list(summary["total_sum"]) == [6, 70, 150, 10]
+    assert int(summary["total_sum"].sum()) == int(feat[COL_TOTAL].sum())
+    assert summary["share_of_total_pct"].sum() == pytest.approx(100.0, abs=0.02)
+
+    zero_df = feat.iloc[0:1].copy()  # sales=0, red=0
+    zero_summary = compute_efficiency_band_summary(zero_df)
+    assert len(zero_summary) == 1
+    assert pd.isna(zero_summary.loc[0, "redemption_share_pct"])
+
+    assert compute_efficiency_band_summary(feat.iloc[0:0]).empty
+
+    # NaN safety: p90_total ignores NaN rather than poisoning the entire band,
+    # and an all-NaN band returns NaN cleanly without error.
+    nan_df = feat.copy()
+    nan_df[COL_TOTAL] = nan_df[COL_TOTAL].astype("float64")
+    nan_df.loc[nan_df["efficiency_band"] == "Morning (06–11)", COL_TOTAL] = [25.0, float("nan")]
+    nan_df.loc[nan_df["efficiency_band"] == "Evening (18–23)", COL_TOTAL] = float("nan")
+    nan_summary = compute_efficiency_band_summary(nan_df).set_index("efficiency_band")
+    assert nan_summary.loc["Morning (06–11)", "p90_total"] == pytest.approx(25.0)
+    assert pd.isna(nan_summary.loc["Evening (18–23)", "p90_total"])
+
+    # Chart smoke + empty safety
+    assert build_efficiency_band_chart(summary) is not None
+    assert build_efficiency_band_chart(summary.iloc[0:0]) is not None
+
+    # Distribution chart annotations have non-zero xshift padding away from vertical lines
+    dist_fig = build_distribution_chart(feat, iqr_upper=50.0, proxy_benchmark=70.0)
+    assert len(dist_fig.layout.annotations) == 2
+    xshifts = {ann.text: ann.xshift for ann in dist_fig.layout.annotations}
+    assert any("P99" in k and v < 0 for k, v in xshifts.items())
+    assert any("IQR" in k and v > 0 for k, v in xshifts.items())
+
+
+def test_client_brief_metric_mapping_complete() -> None:
+    """All 9 client-brief terms must be present in CLIENT_BRIEF_METRIC_MAPPING."""
+    required = {
+        "Total Activity Load",
+        "Redemption Pressure Ratio",
+        "Operational Load Index",
+        "Idle Capacity Indicator",
+        "Capacity Utilization Ratio",
+        "Congestion Pressure Index",
+        "Idle Capacity %",
+        "Peak Strain Duration",
+        "Operational Variability Score",
+    }
+    present = {row["brief_term"] for row in CLIENT_BRIEF_METRIC_MAPPING}
+    assert required == present
+    assert all(row["scope_limit"].strip() for row in CLIENT_BRIEF_METRIC_MAPPING)

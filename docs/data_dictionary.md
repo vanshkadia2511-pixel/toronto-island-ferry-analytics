@@ -31,7 +31,8 @@ Grain: One row per observed 15-minute interval **end** timestamp (aggregated acr
 | `intensity_unclipped_pct` | `float32` | % | `(total_activity / proxy_benchmark) × 100` | Can exceed 100% on extreme intervals; kept for transparency |
 | `activity_intensity_index` | `float32` | Index (`0–100`) | `clip((total_activity / proxy_benchmark) × 100, 0, 100)` | Pure volume intensity proxy (no RPR distortion); **not vessel occupancy** |
 | `is_daytime` | `bool` | Flag | `hour >= 6` (`06:00–23:59` on `interval_start`) | Separates daytime vs overnight (`00:00–05:59`) missingness and low-activity metrics |
-| `time_band` | `str` | Label | `"Daytime (06–23)"` / `"Overnight (00–05)"` | Filter & reporting band |
+| `time_band` | `str` | Label | `"Daytime (06–23)"` / `"Overnight (00–05)"` | Coarse daytime/overnight filter & reporting band |
+| `efficiency_band` | `category` (ordered) | Label | From `interval_start` hour: `Overnight (00–05)`, `Morning (06–11)`, `Afternoon (12–17)`, `Evening (18–23)` | Four-band operational efficiency comparison & sidebar filter; cross-checked 4/4 in DuckDB SQL and summarized in `docs/metrics_summary.json` (`by_efficiency_band`) |
 | `date` | `date` | Date | `interval_start.dt.date` | Daily grouping, date filtering & Top 10 daily peaks |
 | `year` / `month` / `hour` | `int16`/`int8`/`int8` | Calendar int | Extracted from `interval_start` | Seasonal, hourly, and annual trend grouping |
 | `day_of_week` | `category` | Mon–Sun ordered | `interval_start.dt.day_name()` | Heatmap ordering |

@@ -1,7 +1,7 @@
 # Final Independent Re-Audit & Release Readiness Report
 
 **Project:** Toronto Island Ferry Analytics System (`d:\anti_backup\PROJECT2`)  
-**Scope:** Full remediation & recheck of BUG-01 through BUG-17, performance optimization, full Ruff lint, expanded DuckDB SQL reconciliation, regression tests, and refreshed docs/screenshots (Modes A–F).  
+**Scope:** Full remediation & recheck of BUG-01 through BUG-17, **Morning/Afternoon/Evening/Overnight efficiency bands**, **Client-Brief Name Mapping & Scope Table**, `pyproject.toml`, `requirements-dev.txt`, `p90_total` `NaN` safety, compact 14-column efficiency-band table UX, performance optimization, full Ruff lint, expanded DuckDB SQL reconciliation (`52/52`), regression tests (`22/22`), and refreshed docs/screenshots (Modes A–F).  
 **Evidence basis:** Executed local commands (`pytest`, full `ruff`, `generate_metrics.py`, `validate_with_sql.py`, `statistical_analysis.py`, Streamlit `AppTest`, Chrome CDP screenshots).
 
 ---
@@ -20,6 +20,9 @@
 | **BUG-07** | `compute_missingness_breakdown` / `compute_year_completeness` used `interval_end`; `.nunique()` vs `.sum()` duplicate bug; hardcoded strings in `app.py` | **RESOLVED** | Unified `interval_start`, deduplicated timestamps before counting daytime slots, removed redundant `df[COL_IS_DAYTIME]` in `data_loader.py`, replaced hardcoded strings in `app.py` with dynamic `quality_report` values (`test_bug07_missingness_and_duplicate_timestamp_completeness`). |
 | **BUG-08..17** | Empty `st.date_input` tuple, full-dataset IQR fence, `generate_alerts` `None` crash, integer-only slider, row 2025 clipped, absolute `D:\...` path in JSON, hardcoded P99 in SQL | **RESOLVED** | Empty tuple guard; filtered IQR fence; `_fmt_num` `None` guard (`test_bug10_generate_alerts_handles_none_values`); `0.5` step slider; `height=430` completeness table; relative `source_file` in `docs/metrics_summary.json`; dynamic P99 CTE in `sql/analysis_queries.sql`. |
 | **PERF** | Unbounded cache & eager `60.17 MB` CSV serialization on 15-min reruns | **RESOLVED** | `@st.cache_data(max_entries=2/4)` + lazy callable `st.download_button` (`get_csv_download_bytes`). |
+| **GAP-01** | Explicit Morning / Afternoon / Evening / Overnight efficiency bands missing | **RESOLVED** | Added `EFFICIENCY_BAND_ORDER` & `TIME_BAND_OPTIONS` (`src/config.py`), `efficiency_band` & `compute_efficiency_band_summary()` (`src/features.py`), sidebar filter + chart + table (`app.py`, `src/charts.py`), DuckDB SQL check (`4/4`), `docs/metrics_summary.json`, `docs/data_dictionary.md`, and boundary tests (`00:00`/`06:00`/`12:00`/`18:00`). |
+| **GAP-02** | Client-brief metric name mapping table missing | **RESOLVED** | Added `CLIENT_BRIEF_METRIC_MAPPING` (9 exact terms) in `src/config.py`, rendered in `app.py` **Methodology & Limits** tab and `docs/project_report.md`, verified by `test_client_brief_metric_mapping_complete`. |
+| **MINOR** | Bare `pytest` `ModuleNotFoundError`, missing `requirements-dev.txt`, `P99 (962)` touching dashed line, stale `01_overview_timeline.png` comma, stale `docs/deployment_and_videos.md` counts, `p90_total` `NaN`-poisoning, clipped 14-column efficiency-band table | **RESOLVED** | Added `pyproject.toml` (`pythonpath = ["."]`) & `requirements-dev.txt` (`duckdb`, `websockets`); added `xshift=±8` on distribution `add_vline` annotations; guarded `p90_total` with `s.dropna()` (`test_efficiency_band_boundaries_on_interval_start`); added compact `column_config` in `app.py`; synced `docs/deployment_and_videos.md` (`22/22`, `52/52`); refreshed all 5 screenshots via Chrome CDP. |
 
 ---
 
@@ -27,19 +30,20 @@
 
 | Check | Result |
 |---|---|
-| `pytest -v` | **20 / 20 passed** (including BUG-01/02/04/05/06/07/10, `inf`/`-inf`, same-bucket `NaN` envelope, and lazy CSV export regressions) |
+| `pytest -v` (bare, via `pyproject.toml`) | **22 / 22 passed** (including BUG-01/02/04/05/06/07/10, `inf`/`-inf`, same-bucket `NaN` envelope, lazy CSV export, efficiency-band boundaries, distribution `xshift`, and client-brief mapping completeness) |
 | `ruff check src tests scripts app.py` (full ruleset) | **All checks passed! (0 errors)** |
-| `scripts/validate_with_sql.py` (DuckDB vs Pandas) | **48 / 48 exact matches, 0 mismatches** (core 10, yearly 11, YoY 11, seasonal 4, day-type 2, Top-10 daily peaks 10) |
+| `scripts/validate_with_sql.py` (DuckDB vs Pandas) | **52 / 52 exact matches, 0 mismatches** (core 10, yearly 11, YoY 11, seasonal 4, day-type 2, Top-10 daily peaks 10, efficiency bands 4) |
 | `scripts/statistical_analysis.py` (Bootstrap CIs & Cliff's delta) | **Executed cleanly** — Summer `3.99×`/slot & `4.92×`/day (`δ=0.756`, large), Weekend `1.79×` (`δ=0.124`, negligible), daily `r=0.9810` |
-| Streamlit `AppTest` | **0 exceptions** (`7.04s` cold / `2.66s` Daily warm / `3.14s` 15-min warm / fractional `2.5%` slider & empty date tuple verified) |
-| Live Chrome CDP screenshots (5 tabs, expanded heights) | **0 errors, 15/15 plots rendered**, visually inspected — zero clipping across all 5 tabs |
+| Streamlit `AppTest` | **0 exceptions** across default run and all 6 `Time Band` options (`All hours`, `Daytime`, `Overnight`, `Morning`, `Afternoon`, `Evening`) |
+| Live Chrome CDP screenshots (5 tabs, expanded heights) | **0 errors, 16/16 plots rendered across DOM** (`01_overview_timeline.png`, `02_heatmaps.png`, `03_patterns_comparisons.png`, `04_anomalies_data_quality.png`, `05_methodology_limits.png` — visually inspected at `1440px` desktop; all 14 efficiency-band table columns visible without horizontal scroll; `P99 (962)` and `Filtered IQR fence (210)` padded from lines; zero clipping) |
 | GitHub Actions CI run status | **UNVERIFIED** (requires push after user approval & GitHub Actions check) |
+| `pip-audit` dependency CVE scan | **UNVERIFIED** (`pip-audit` not run locally) |
 | Dark mode & mobile-width screenshot check | **UNVERIFIED** (desktop `1440px` light mode inspected) |
 
 ---
 
 ## 3. Release Readiness Verdict
-- **Code, Analytics & Documentation:** **READY** — analytically defensible, bug-remediated, tested (`20/20`), full-`ruff` clean, SQL-reconciled (`48/48`), license-attributed, and strictly consistent across docs.
+- **Code, Analytics & Documentation:** **READY** — analytically defensible, bug-remediated, client-brief mapped, tested (`22/22`), full-`ruff` clean, SQL-reconciled (`52/52`), license-attributed, and strictly consistent across docs.
 - **External Submission Blockers (User Actions):**
   1. Review and approve `git commit` + `git push` (no commit/push executed automatically).
   2. Deploy `app.py` on **Streamlit Community Cloud** (`https://share.streamlit.io/`, Python `3.12`) and add the live URL to `README.md`.

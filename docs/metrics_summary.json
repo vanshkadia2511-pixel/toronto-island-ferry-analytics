@@ -375,6 +375,68 @@
       "mean_activity_index": 14.399999618530273
     }
   },
+  "by_efficiency_band": {
+    "Overnight (00\u201305)": {
+      "slots": 14862,
+      "share_of_slots_pct": 5.68,
+      "sales_sum": 90909,
+      "redemptions_sum": 15587,
+      "total_sum": 106496,
+      "net_balance": 75322,
+      "share_of_total_pct": 0.41,
+      "mean_total": 7.17,
+      "median_total": 3.0,
+      "p90_total": 14.0,
+      "mean_activity_index": 0.75,
+      "low_activity_pct": 82.77,
+      "redemption_share_pct": 14.64
+    },
+    "Morning (06\u201311)": {
+      "slots": 82835,
+      "share_of_slots_pct": 31.67,
+      "sales_sum": 4144643,
+      "redemptions_sum": 4148818,
+      "total_sum": 8293461,
+      "net_balance": -4175,
+      "share_of_total_pct": 32.2,
+      "mean_total": 100.12,
+      "median_total": 22.0,
+      "p90_total": 326.0,
+      "mean_activity_index": 10.2,
+      "low_activity_pct": 29.23,
+      "redemption_share_pct": 50.03
+    },
+    "Afternoon (12\u201317)": {
+      "slots": 90017,
+      "share_of_slots_pct": 34.42,
+      "sales_sum": 7004612,
+      "redemptions_sum": 7297452,
+      "total_sum": 14302064,
+      "net_balance": -292840,
+      "share_of_total_pct": 55.53,
+      "mean_total": 158.88,
+      "median_total": 57.0,
+      "p90_total": 460.0,
+      "mean_activity_index": 16.05,
+      "low_activity_pct": 14.57,
+      "redemption_share_pct": 51.02
+    },
+    "Evening (18\u201323)": {
+      "slots": 73824,
+      "share_of_slots_pct": 28.23,
+      "sales_sum": 1731887,
+      "redemptions_sum": 1323436,
+      "total_sum": 3055323,
+      "net_balance": 408451,
+      "share_of_total_pct": 11.86,
+      "mean_total": 41.39,
+      "median_total": 16.0,
+      "p90_total": 106.0,
+      "mean_activity_index": 4.19,
+      "low_activity_pct": 38.57,
+      "redemption_share_pct": 43.32
+    }
+  },
   "hourly_peaks": {
     "peak_mean_hour": {
       "hour": 11.0,

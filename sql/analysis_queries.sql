@@ -42,6 +42,12 @@ SELECT
         ELSE 'Weekday'
     END AS day_type,
     CASE
+        WHEN EXTRACT(HOUR FROM (CAST("Timestamp" AS TIMESTAMP) - INTERVAL 15 MINUTE)) < 6 THEN 'Overnight (00–05)'
+        WHEN EXTRACT(HOUR FROM (CAST("Timestamp" AS TIMESTAMP) - INTERVAL 15 MINUTE)) < 12 THEN 'Morning (06–11)'
+        WHEN EXTRACT(HOUR FROM (CAST("Timestamp" AS TIMESTAMP) - INTERVAL 15 MINUTE)) < 18 THEN 'Afternoon (12–17)'
+        ELSE 'Evening (18–23)'
+    END AS efficiency_band,
+    CASE
         WHEN (CAST("Sales Count" AS BIGINT) + CAST("Redemption Count" AS BIGINT)) >= 2000
          AND ABS(CAST("Sales Count" AS DOUBLE) - CAST("Redemption Count" AS DOUBLE))
              / NULLIF(CAST("Sales Count" AS DOUBLE) + CAST("Redemption Count" AS DOUBLE), 0) <= 0.05
@@ -144,3 +150,24 @@ SELECT
     ROUND(SUM(CASE WHEN total_activity <= 24 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_24_median,
     ROUND(SUM(CASE WHEN total_activity <= 0.05 * bench.p99 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS pct_le_5pct_p99
 FROM ferry_base, bench;
+
+-- 7. Operational efficiency bands (Morning / Afternoon / Evening / Overnight on interval_start)
+SELECT
+    efficiency_band,
+    COUNT(*) AS slots,
+    SUM(sales_count) AS sales_sum,
+    SUM(redemption_count) AS redemptions_sum,
+    SUM(total_activity) AS combined_sum,
+    SUM(net_ticket_balance) AS net_balance,
+    ROUND(AVG(total_activity), 2) AS mean_total,
+    MEDIAN(total_activity) AS median_total,
+    ROUND(SUM(redemption_count) * 100.0 / NULLIF(SUM(total_activity), 0), 2) AS redemption_share_pct
+FROM ferry_base
+GROUP BY efficiency_band
+ORDER BY
+    CASE efficiency_band
+        WHEN 'Overnight (00–05)' THEN 1
+        WHEN 'Morning (06–11)' THEN 2
+        WHEN 'Afternoon (12–17)' THEN 3
+        ELSE 4
+    END;

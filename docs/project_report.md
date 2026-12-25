@@ -93,6 +93,16 @@ This strong co-movement confirms that summing `Sales + Redemptions` double-count
 - **Peak median hour:** **`15:00`** (`mean = 159.14`, `median = 65.0`, `P90 = 437.0`, index `16.30`).
 - **Lowest mean hour:** **`04:00`** (`mean = 5.11`, `median = 2.0`, `P90 = 6.0`, index `0.53`).
 
+### Operational Efficiency Bands (`interval_start`, Verified 4/4 vs DuckDB)
+| Efficiency Band | Slots | Slot Share | Combined | Volume Share | Net (S−R) | Red. Share | Mean/Slot | Median | P90 | Mean Index | Low-Activity % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Overnight (00–05) | 14,862 | 5.68% | 106,496 | 0.41% | +75,322 | 14.64% | 7.17 | 3.0 | 14.0 | 0.75 | 82.77% |
+| Morning (06–11) | 82,835 | 31.67% | 8,293,461 | 32.20% | −4,175 | 50.03% | 100.12 | 22.0 | 326.0 | 10.20 | 29.23% |
+| Afternoon (12–17) | 90,017 | 34.42% | 14,302,064 | 55.53% | −292,840 | 51.02% | 158.88 | 57.0 | 460.0 | 16.05 | 14.57% |
+| Evening (18–23) | 73,824 | 28.23% | 3,055,323 | 11.86% | +408,451 | 43.32% | 41.39 | 16.0 | 106.0 | 4.19 | 38.57% |
+
+Overnight intervals show heavily sales-dominated flow (`14.64%` redemption share, likely advance/online purchases), whereas Afternoon drives over half (`55.53%`) of all ticket events with the lowest low-activity share (`14.57%`).
+
 ### Rolling Daily Trends (`interval_start`)
 - Highest 7-day rolling mean: **`31,595.86` tx/day** ending **`2016-08-07`**.
 - Highest 30-day rolling mean: **`26,589.63` tx/day** ending **`2016-08-07`**.
@@ -136,6 +146,21 @@ All 10 highest-volume days occur in June–August and contain **zero** flagged b
 3. **Renamed `Idle Capacity %` → `Low-Activity Interval %`** and added daytime (`06:00–23:59`) vs overnight (`00:00–05:59`) splits.
 4. **Introduced `Redemption Share (%)` and `Net Ticket Balance`** as standalone diagnostic indicators.
 
+### Client-Brief Name Mapping & Scope Table
+To link the Unified Mentor / Toronto Parks, Forestry & Recreation project brief to the audited codebase honestly:
+
+| Client-Brief Term | Audited Proxy Metric | Status | Scope Limit / Why External Data Is Needed |
+|---|---|---|---|
+| **Total Activity Load** | Combined Transactions (`sales_count + redemption_count`) | Adapted (Proxy) | Counts both purchase and scan events — NOT unique passengers. No boarding counts or route splits exist in the CSV. |
+| **Redemption Pressure Ratio** | `redemption_pressure_ratio` (standalone) + Redemption Share (%) | Kept Standalone / Bounded | `R / (S + 1)` explodes when `Sales = 0`, so it is excluded from load scoring. Bounded Redemption Share = `R / (S + R) × 100` tracks ticket-type balance only. |
+| **Operational Load Index** | Activity Intensity Index (0–100, clipped) | Refactored (Proxy) | Replaced legacy RPR-blended index (RPR inflated Winter scores). Measures ticket activity vs historical P99, NOT vessel occupancy. |
+| **Idle Capacity Indicator** | `is_low_activity` / `is_sustained_low_activity` | Renamed (Proxy) | Flags 15-min slots ≤1.0% of P99 (default) and contiguous ≥1 hr runs. Does NOT measure empty seats, idle vessels, or crew availability. |
+| **Capacity Utilization Ratio** | `intensity_unclipped_pct` = `(Combined / P99) × 100` | Adapted (Proxy) | Relative to historical P99 ticket volume — NOT passengers ÷ vessel seats. True utilization requires vessel ID, passenger limits, and boarding logs. |
+| **Congestion Pressure Index** | Activity Intensity Index + `is_high_load` (≥75% P99) | Adapted (Proxy) | Ticket-volume intensity proxy only. Cannot measure dock queue lengths, wait times, missed sailings, or safety crowding. |
+| **Idle Capacity %** | Low-Activity Interval % | Renamed (Proxy) | Share of slots ≤ low-activity threshold, split by Daytime/Overnight and 4 efficiency bands. Cannot quantify vessel downtime or cost savings. |
+| **Peak Strain Duration** | Peak Strain Duration (Proxy, hours ≥90% P99) | Adapted (Proxy) | Cumulative time above a statistical threshold (also excl. batch-sync and ≥30 min contiguous runs). NOT safety exceedance or physical overload. |
+| **Operational Variability Score** | Variability CV (`std / mean`) + robust QCD | Adapted (Proxy) | Reported with and without 36 flagged balanced-burst spikes alongside `QCD = (Q3−Q1)/(Q3+Q1)`. Does NOT measure staffing or financial variance. |
+
 ## 7. Baseline KPI Results (P99 Benchmark = `961.63` tx / 15-min)
 
 | KPI | Observed Only (`n=261,538`) | Zero-Filled Sensitivity (`n=373,189`) |
@@ -163,7 +188,7 @@ All 10 highest-volume days occur in June–August and contain **zero** flagged b
 - **Methodology & Limits:** ![Methodology and Limits](screenshots/05_methodology_limits.png)
 
 ## 10. Testing & Verification
-Expanded test suite in `tests/test_ferry_analytics.py` (**20/20 passing**) covers: zero-sales regression protection, `interval_start` boundary assignment (including midnight rollover in `aggregate_data`, `compute_top_daily_peaks`, `compute_rolling_daily_trends`, `filter_data`, `compute_missingness_breakdown`, and duplicate-timestamp `compute_year_completeness`), invalid `NaN`/`NaT`/`inf`/`-inf`/empty CSV handling without warnings, 15-min envelope downsampling preserving max `14,445`, `36/36` flagged bursts, same-bucket `NaN` + peak retention, and nullable flag columns, `generate_alerts` `None`-safety, lazy CSV export bytes parity with `aggregate_data()`, spike sensitivity, and smoke tests for all 15 Plotly chart builders. DuckDB SQL reconciliation (`scripts/validate_with_sql.py`) verifies **48/48 exact matches** (10 core, 11 yearly, 11 YoY, 4 seasonal, 2 day-type, 10 Top-10 daily peaks) and `ruff check src tests scripts app.py` passes cleanly.
+Expanded test suite in `tests/test_ferry_analytics.py` (**22/22 passing** via bare `pytest -v` using `pyproject.toml`) covers: zero-sales regression protection, `interval_start` boundary assignment (including midnight rollover in `aggregate_data`, `compute_top_daily_peaks`, `compute_rolling_daily_trends`, `filter_data`, `compute_missingness_breakdown`, and duplicate-timestamp `compute_year_completeness`), `00:00`/`06:00`/`12:00`/`18:00` efficiency-band boundaries & fallback filtering, `CLIENT_BRIEF_METRIC_MAPPING` completeness (all 9 terms), invalid `NaN`/`NaT`/`inf`/`-inf`/empty CSV handling without warnings, 15-min envelope downsampling preserving max `14,445`, `36/36` flagged bursts, same-bucket `NaN` + peak retention, and nullable flag columns, `generate_alerts` `None`-safety, lazy CSV export bytes parity with `aggregate_data()`, spike sensitivity, distribution annotation `xshift` padding, and smoke tests for all 16 Plotly chart builders. DuckDB SQL reconciliation (`scripts/validate_with_sql.py`) verifies **52/52 exact matches** (10 core, 11 yearly, 11 YoY, 4 seasonal, 2 day-type, 10 Top-10 daily peaks, 4 efficiency bands) and `ruff check src tests scripts app.py` passes cleanly.
 
 ## 11. Findings & Actionable Recommendations
 1. **Summer concentration & weekend uplift:** Summer drives **63.4%** of transactions (`3.99×` Off-Season per slot; `4.92×` per service day); weekends average **1.79×** weekdays. *Action:* Cross-reference Summer weekend midday windows (`11:00–15:00`) with actual dock/vessel logs.

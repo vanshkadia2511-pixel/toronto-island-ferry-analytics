@@ -1,5 +1,5 @@
 {
-  "checks_run": 48,
+  "checks_run": 52,
   "mismatches": 0,
   "groups": {
     "core": 10,
@@ -7,7 +7,8 @@
     "yoy": 11,
     "seasonal": 4,
     "day_type": 2,
-    "top_10_daily_peaks": 10
+    "top_10_daily_peaks": 10,
+    "efficiency_band": 4
   },
   "mismatch_details": [],
   "core_sql": {
@@ -192,6 +193,52 @@
       "combined_sum": 10752569.0,
       "mean_total": 144.05,
       "median_total": 30.0
+    }
+  ],
+  "efficiency_band_sql": [
+    {
+      "efficiency_band": "Overnight (00\u201305)",
+      "slots": 14862,
+      "sales_sum": 90909.0,
+      "redemptions_sum": 15587.0,
+      "combined_sum": 106496.0,
+      "net_balance": 75322.0,
+      "mean_total": 7.17,
+      "median_total": 3.0,
+      "redemption_share_pct": 14.64
+    },
+    {
+      "efficiency_band": "Morning (06\u201311)",
+      "slots": 82835,
+      "sales_sum": 4144643.0,
+      "redemptions_sum": 4148818.0,
+      "combined_sum": 8293461.0,
+      "net_balance": -4175.0,
+      "mean_total": 100.12,
+      "median_total": 22.0,
+      "redemption_share_pct": 50.03
+    },
+    {
+      "efficiency_band": "Afternoon (12\u201317)",
+      "slots": 90017,
+      "sales_sum": 7004612.0,
+      "redemptions_sum": 7297452.0,
+      "combined_sum": 14302064.0,
+      "net_balance": -292840.0,
+      "mean_total": 158.88,
+      "median_total": 57.0,
+      "redemption_share_pct": 51.02
+    },
+    {
+      "efficiency_band": "Evening (18\u201323)",
+      "slots": 73824,
+      "sales_sum": 1731887.0,
+      "redemptions_sum": 1323436.0,
+      "combined_sum": 3055323.0,
+      "net_balance": 408451.0,
+      "mean_total": 41.39,
+      "median_total": 16.0,
+      "redemption_share_pct": 43.32
     }
   ],
   "top_10_days_sql": [

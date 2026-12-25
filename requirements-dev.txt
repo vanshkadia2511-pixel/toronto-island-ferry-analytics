@@ -1,0 +1,4 @@
+# Optional local validation & screenshot capture tools
+-r requirements.txt
+duckdb>=1.0,<3.0
+websockets>=12.0,<18.0

@@ -9,6 +9,7 @@ from src.charts import (
     build_anomaly_scatter_chart,
     build_congestion_heatmap,
     build_distribution_chart,
+    build_efficiency_band_chart,
     build_hourly_mean_median_chart,
     build_idle_heatmap,
     build_missingness_split_chart,
@@ -23,6 +24,7 @@ from src.charts import (
     build_yoy_change_chart,
 )
 from src.config import (
+    CLIENT_BRIEF_METRIC_MAPPING,
     COL_IS_ANOMALY_P995,
     COL_IS_BATCH_SYNC,
     COL_NET_BALANCE,
@@ -38,6 +40,7 @@ from src.config import (
     DEFAULT_SUSTAINED_LOW_SLOTS,
     KPI_METADATA,
     SEASON_ORDER,
+    TIME_BAND_OPTIONS,
 )
 from src.data_loader import (
     compute_year_completeness,
@@ -46,6 +49,7 @@ from src.data_loader import (
 )
 from src.features import (
     aggregate_data,
+    compute_efficiency_band_summary,
     compute_hourly_profile,
     compute_proxy_benchmark,
     compute_rolling_daily_trends,
@@ -198,7 +202,7 @@ def main() -> None:
         )
         time_band = st.selectbox(
             "Time Band",
-            options=["All hours", "Daytime (06–23)", "Overnight (00–05)"],
+            options=TIME_BAND_OPTIONS,
             index=0,
         )
         granularity = st.selectbox(
@@ -471,6 +475,31 @@ def main() -> None:
             "for partial years are highlighted in amber."
         )
 
+        st.subheader("Operational Efficiency Bands (interval_start)")
+        band_df = compute_efficiency_band_summary(filtered_df)
+        st.plotly_chart(build_efficiency_band_chart(band_df), width="stretch")
+        st.dataframe(
+            band_df,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "efficiency_band": st.column_config.TextColumn("Band", width="medium"),
+                "slots": st.column_config.NumberColumn("Slots", format="%d"),
+                "share_of_slots_pct": st.column_config.NumberColumn("Slot %", format="%.1f%%"),
+                "sales_sum": st.column_config.NumberColumn("Sales", format="%d"),
+                "redemptions_sum": st.column_config.NumberColumn("Redemp.", format="%d"),
+                "total_sum": st.column_config.NumberColumn("Combined", format="%d"),
+                "net_balance": st.column_config.NumberColumn("Net (S−R)", format="%d"),
+                "share_of_total_pct": st.column_config.NumberColumn("Vol %", format="%.1f%%"),
+                "mean_total": st.column_config.NumberColumn("Mean", format="%.1f"),
+                "median_total": st.column_config.NumberColumn("Med", format="%.1f"),
+                "p90_total": st.column_config.NumberColumn("P90", format="%.0f"),
+                "mean_activity_index": st.column_config.NumberColumn("Index", format="%.2f"),
+                "low_activity_pct": st.column_config.NumberColumn("Low-Act %", format="%.1f%%"),
+                "redemption_share_pct": st.column_config.NumberColumn("Red. %", format="%.1f%%"),
+            },
+        )
+
         st.subheader("Top 10 Daily Combined Transaction Peaks (Current Filter)")
         st.dataframe(compute_top_daily_peaks(filtered_df, n=10), width="stretch", hide_index=True)
 
@@ -558,6 +587,25 @@ def main() -> None:
                 f"| **{meta['label']}** | `{meta['formula']}` | {meta['unit']} | {meta['limit']} |"
             )
         st.markdown("\n".join(table_lines))
+
+        st.subheader("Client-Brief Name Mapping & Scope Table")
+        mapping_lines = [
+            "| Client-Brief Term | Audited Proxy Metric | Status | Scope Limit / Why External Data Is Needed |",
+            "|---|---|---|---|",
+        ]
+        for row in CLIENT_BRIEF_METRIC_MAPPING:
+            mapping_lines.append(
+                f"| **{row['brief_term']}** | {row['proxy_metric']} | "
+                f"{row['status']} | {row['scope_limit']} |"
+            )
+        st.markdown("\n".join(mapping_lines))
+        st.caption(
+            "Time-of-day efficiency bands (`Overnight 00–05`, `Morning 06–11`, "
+            "`Afternoon 12–17`, `Evening 18–23`) are classified from `interval_start` "
+            "(`timestamp − 15 min`). Vessel occupancy, safety compliance, staffing rosters, "
+            "route splits, and cost-savings claims require external operational data not present "
+            "in the Toronto Open Data CSV."
+        )
 
         st.subheader("Phase 1 KPI Corrections (Audit Remediation)")
         st.markdown(

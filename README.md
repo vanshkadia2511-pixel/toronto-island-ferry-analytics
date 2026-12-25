@@ -7,8 +7,8 @@
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Charts-Plotly-3F4F75?logo=plotly&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-20%2F20%20passing-brightgreen)
-![SQL](https://img.shields.io/badge/Cross--Check-DuckDB%2048%2F48%20exact-0EA5E9)
+![Tests](https://img.shields.io/badge/pytest-22%2F22%20passing-brightgreen)
+![SQL](https://img.shields.io/badge/Cross--Check-DuckDB%2052%2F52%20exact-0EA5E9)
 ![Lint](https://img.shields.io/badge/ruff-0%20errors-brightgreen)
 ![License](https://img.shields.io/badge/Data-OGL%20Toronto-blue)
 
@@ -28,9 +28,9 @@
 |---|---|
 | **Non-destructive data auditing** | Sorts newest-first CSV chronologically, checks nulls/duplicates/invalid cells/gaps, splits missingness on `interval_start` into **daytime (`11.87%`)** vs **overnight (`84.07%`)**, and **retains + flags** extreme spikes (zero silent deletions). |
 | **Interval-end boundary unification** | Uses `interval_start = timestamp - 15 min` across calendar features, filtering, aggregation, rolling trends, Top-10 daily peaks, missingness, and year completeness (prevents `00:00` and `06:00` misattribution). |
-| **Audited proxy KPIs** | Clipped **Activity Intensity Index (0–100)** (no `RPR` distortion), **Low-Activity Interval %** (default `≤1.0%` of P99 ≈ `9.62` tx/15-min, fractional `0.5%` slider), **Peak Strain Duration**, **Operational Variability (CV + QCD)**, plus standalone **`Redemption Share`** & **`Redemption Pressure Ratio`**. |
-| **Interactive Streamlit dashboard** | 5 tabs, 15 Plotly charts, opt-in zero-fill toggle, empty-safe date/season/day-type/time-band filters, `15-min / Hourly / Daily` aggregation (min/max envelope downsampling preserving max `14,445` & `36/36` flagged bursts), lazy cached CSV export, and bounded `@st.cache_data` (`2.66s` Daily / `3.14s` 15-min warm rerun). |
-| **Dual validation (SQL + Stats)** | **DuckDB SQL** cross-checks (**`48/48` exact matches** vs Pandas: core 10, yearly 11, YoY 11, seasonal 4, day-type 2, Top-10 daily peaks 10) + **bootstrap 95% CIs & Cliff's delta** effect sizes on daily totals. |
+| **Audited proxy KPIs & client-brief mapping** | Clipped **Activity Intensity Index (0–100)** (no `RPR` distortion), **Low-Activity Interval %** (default `≤1.0%` of P99 ≈ `9.62` tx/15-min, fractional `0.5%` slider), **Peak Strain Duration**, **Operational Variability (CV + QCD)**, standalone **`Redemption Share`** & **`Redemption Pressure Ratio`**, plus an explicit **Client-Brief Name Mapping & Scope Table**. |
+| **Interactive Streamlit dashboard** | 5 tabs, **16 Plotly charts** (incl. **Overnight / Morning / Afternoon / Evening** efficiency bands on `interval_start`), opt-in zero-fill toggle, empty-safe date/season/day-type/time-band filters, `15-min / Hourly / Daily` aggregation (min/max envelope downsampling preserving max `14,445` & `36/36` flagged bursts), lazy cached CSV export, and bounded `@st.cache_data`. |
+| **Dual validation (SQL + Stats)** | **DuckDB SQL** cross-checks (**`52/52` exact matches** vs Pandas: core 10, yearly 11, YoY 11, seasonal 4, day-type 2, Top-10 daily peaks 10, efficiency bands 4) + **bootstrap 95% CIs & Cliff's delta** effect sizes on daily totals. |
 
 ---
 
@@ -42,7 +42,7 @@ flowchart LR
     B --> C["src/features.py<br/>interval_start + Proxy KPIs"]
     C --> D["src/kpis.py<br/>Metrics, Spike Sensitivity, Alerts"]
     D --> E["src/charts.py + app.py<br/>Cached 5-Tab Streamlit UI"]
-    A --> F["sql/analysis_queries.sql<br/>DuckDB 48/48 Cross-Check"]
+    A --> F["sql/analysis_queries.sql<br/>DuckDB 52/52 Cross-Check"]
     C --> G["scripts/statistical_analysis.py<br/>Bootstrap CIs + Cliff's Delta"]
 ```
 
@@ -72,9 +72,10 @@ flowchart LR
 | **Summer vs Off-Season** *(per slot / daily)* | `206.27` vs `51.64` (**`3.99×`** / slot) · `16,148` vs `3,281` tx/day (**`4.92×`** / day) | Cliff's delta = **`0.756` (large)**; 95% CI daily ratio `[4.593, 5.263]` |
 | **Weekend vs Weekday** *(per slot / daily)* | `144.05` vs `80.29` / slot · `9,704` vs `5,409` tx/day (**`1.79×`**) | Cliff's delta = **`0.124` (negligible)** — driven by peak summer skew |
 | **Hourly mean vs median peak** | Mean `11:00` (`195.00`) vs Median `15:00` (`65.00`) | Strong right-skewness (`skewness = 8.40`); lowest mean `04:00` (`5.11`) |
+| **Efficiency bands** (`interval_start`) | Afternoon `158.88`/slot (`55.5%` share) · Morning `100.12` (`32.2%`) · Evening `41.39` (`11.9%`) · Overnight `7.17` (`0.4%`) | Overnight `14.64%` redemption share vs Afternoon `51.02%` |
 | **Low-Activity Interval %** (`≤1%` P99) | `29.86%` observed (`26.67%` daytime / `82.77%` overnight) | Zero-filled sensitivity: `50.84%` (`35.38%` daytime / `97.25%` overnight) |
 | **Spike sensitivity** (`36` flagged) | CV **`2.033` → `1.913`** excl. bursts | `P99` barely moves (`961.63` → `957.99`); *balanced bursts are unverified hypotheses* |
-| **DuckDB SQL cross-check** | **`48 / 48` exact matches** | Zero mismatches vs Pandas ([`docs/sql_validation_results.json`](docs/sql_validation_results.json)) |
+| **DuckDB SQL cross-check** | **`52 / 52` exact matches** | Zero mismatches vs Pandas ([`docs/sql_validation_results.json`](docs/sql_validation_results.json)) |
 
 ---
 
@@ -87,8 +88,10 @@ cd toronto-island-ferry-analytics
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2. Install dependencies (pinned tested ranges)
+# 2. Install dependencies (runtime + optional dev/validation tools)
 python -m pip install -r requirements.txt
+# Optional for DuckDB SQL cross-check & Chrome CDP screenshots:
+# python -m pip install -r requirements-dev.txt
 
 # 3. Verify tests & full linting
 ruff check src tests scripts app.py
@@ -113,24 +116,26 @@ python scripts\validate_with_sql.py     # DuckDB SQL cross-check (requires optio
 ├── .github/workflows/ci.yml        # Automated ruff + pytest on push/PR
 ├── .streamlit/config.toml          # UI theme & server config
 ├── app.py                          # Cached 5-tab Streamlit dashboard
+├── pyproject.toml                  # pytest pythonpath configuration
 ├── requirements.txt                # Runtime & test dependencies
+├── requirements-dev.txt            # Optional validation/screenshot tools (duckdb, websockets)
 ├── data/
 │   └── Toronto_Island_Ferry_Tickets.csv
 ├── sql/
 │   └── analysis_queries.sql        # Documented DuckDB validation queries
 ├── src/
-│   ├── config.py                   # Constants, thresholds, KPI metadata
+│   ├── config.py                   # Constants, thresholds, KPI & client-brief mapping metadata
 │   ├── data_loader.py              # Validation, missingness split, anomaly flags
-│   ├── features.py                 # interval_start, KPIs, RPR, rolling/YoY helpers
+│   ├── features.py                 # interval_start, efficiency bands, KPIs, RPR, rolling/YoY helpers
 │   ├── kpis.py                     # KPI summaries, spike sensitivity, alerts, insights
-│   └── charts.py                   # 15 accessible Plotly chart builders
+│   └── charts.py                   # 16 accessible Plotly chart builders
 ├── scripts/
 │   ├── generate_metrics.py         # Single source of truth → docs/metrics_summary.json
 │   ├── validate_with_sql.py        # DuckDB vs Pandas reconciliation
 │   ├── statistical_analysis.py     # Daily bootstrap CIs & Cliff's delta
 │   └── capture_screenshots.py      # Headless Chrome CDP screenshot utility
 ├── tests/
-│   └── test_ferry_analytics.py     # 17 unit, boundary, regression & chart smoke tests
+│   └── test_ferry_analytics.py     # 22 unit, boundary, regression & chart smoke tests
 └── docs/
     ├── data_dictionary.md          # Raw, engineered & deprecated column reference
     ├── project_report.md           # Full technical report & References
@@ -161,5 +166,6 @@ All KPIs, aggregations, visualizations, and anomaly flags are independent analyt
 
 ## Status & Limitations
 - **Public Streamlit deployment:** Not yet deployed (see [`docs/deployment_and_videos.md`](docs/deployment_and_videos.md)).
+- **Remote GitHub Actions CI & dependency CVE scan (`pip-audit`):** Unverified locally (CI runs on GitHub after push; `pip-audit` not executed).
 - **Feedback videos (Part A & B):** Scripts ready; videos not yet recorded/published.
 - **No operational telemetry:** Route splits, vessel passenger limits, staffing, and cost data are outside this dataset.

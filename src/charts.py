@@ -19,6 +19,7 @@ from src.config import (
     COL_TIMESTAMP,
     COL_TOTAL,
     DAY_ORDER,
+    EFFICIENCY_BAND_ORDER,
     PARTIAL_YEARS,
     SEASON_ORDER,
 )
@@ -580,6 +581,56 @@ def build_net_balance_trend_chart(yearly_df: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def build_efficiency_band_chart(band_df: pd.DataFrame) -> go.Figure:
+    """Bar chart comparing mean 15-min Combined Transactions across 4 efficiency bands."""
+    if band_df.empty:
+        return _empty_figure("Operational Efficiency Bands (interval_start)")
+
+    band_colors = {
+        "Overnight (00–05)": NEUTRAL_COLOR,
+        "Morning (06–11)": AMBER_COLOR,
+        "Afternoon (12–17)": ALERT_COLOR,
+        "Evening (18–23)": PRIMARY_COLOR,
+    }
+    ordered = [b for b in EFFICIENCY_BAND_ORDER if b in set(band_df["efficiency_band"])]
+    fig = px.bar(
+        band_df,
+        x="efficiency_band",
+        y="mean_total",
+        text_auto=".1f",
+        color="efficiency_band",
+        category_orders={"efficiency_band": ordered},
+        color_discrete_map=band_colors,
+        hover_data={
+            "slots": ":,",
+            "share_of_total_pct": ":.1f",
+            "median_total": ":.1f",
+            "p90_total": ":.1f",
+            "mean_activity_index": ":.2f",
+            "low_activity_pct": ":.1f",
+            "efficiency_band": False,
+        },
+        labels={
+            "efficiency_band": "Efficiency Band (interval_start)",
+            "mean_total": "Mean Combined / 15-min Slot",
+            "slots": "15-min Slots",
+            "share_of_total_pct": "Share of Combined (%)",
+            "median_total": "Median / Slot",
+            "p90_total": "P90 / Slot",
+            "mean_activity_index": "Mean Index",
+            "low_activity_pct": "Low-Activity %",
+        },
+        title="Mean 15-Min Combined Transactions by Operational Efficiency Band (interval_start)",
+    )
+    fig.update_layout(
+        template="plotly_white",
+        showlegend=False,
+        height=360,
+        margin={"l": 50, "r": 20, "t": 65, "b": 45},
+    )
+    return fig
+
+
 def build_distribution_chart(
     df: pd.DataFrame,
     iqr_upper: float | None = None,
@@ -612,6 +663,7 @@ def build_distribution_chart(
             line_color=AMBER_COLOR,
             annotation_text=f"Filtered IQR fence ({iqr_upper:.0f})",
             annotation_position="top right",
+            annotation={"xshift": 8},
         )
     if proxy_benchmark is not None and proxy_benchmark <= upper_clip:
         fig.add_vline(
@@ -620,6 +672,7 @@ def build_distribution_chart(
             line_color=ALERT_COLOR,
             annotation_text=f"P99 ({proxy_benchmark:.0f})",
             annotation_position="top left",
+            annotation={"xshift": -8},
         )
     fig.update_layout(
         title="Distribution (Log Count, ≤P99.8)",
